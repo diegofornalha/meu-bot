@@ -6,7 +6,7 @@
 import type { Capabilities, ControleExternoEstado } from "../../shared/ipc";
 import { SLUG_CONTROLE_EXTERNO, GRUPOS_MCP, type InfoGrupoMcp } from "../../shared/controle-externo.js";
 import { paginaDoApp } from "../../shared/sem-paginas.js";
-import type { VistaCartaoAnexos } from "./anexos-core.js";
+import type { VistaDoCartao } from "./cartao-adicional.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
 export const DESCRICAO_CONTROLE_EXTERNO = "O Claude Code ou o Cursor deste computador usando o app por você, e você escolhe o que ele vê e faz.";
@@ -15,7 +15,7 @@ export const DESCRICAO_CONTROLE_EXTERNO = "O Claude Code ou o Cursor deste compu
  * O cartão "Controle externo (MCP)" da página Módulos e a oferta da seção: liberado (ligar, desligar e escolher ficam
  * em Configurações) ou a oferta. Liberado, `podeConfigurar` põe "Escolher o que ele vê", que abre a seção.
  */
-export function cartaoControleExterno(e: ControleExternoEstado, podeConfigurar = false): VistaCartaoAnexos {
+export function cartaoControleExterno(e: ControleExternoEstado, podeConfigurar = false): VistaDoCartao {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_CONTROLE_EXTERNO);
   if (e.liberado) {
     const origem = e.incluido ? "Incluído na sua conta de super admin." : e.peloPro ? "Incluído no seu plano Pro." : "Assinado na sua conta.";

@@ -6,7 +6,9 @@ import path from "node:path";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
-// Anexos na conversa (add-on meu-bot-anexos): main, janela e backend da máquina.
+// Os arquivos da mensagem (adicional Anexos na conversa, add-on meu-bot-anexos), a parte que é de todos e mora no core:
+// o transporte até a máquina do bot, o bloco no texto, o portão do envio, o clipe, o arrastar e o backend da máquina.
+// As etiquetas, a lista de cada conversa e os avisos do que fica de fora são testados no repositório do adicional.
 const core = require("../../dist/main/conversa/anexos-core.js");
 const { planContext, toWire, caminhosDosAnexos } = require("../../dist/main/conversa/context.js");
 const { ADDONS } = require("../../dist/main/app/variant-core.js");
@@ -93,81 +95,74 @@ test("anexos lidos do disco: só os que têm nome e caminho", () => {
   assert.deepEqual(core.anexosGuardados(undefined), []);
 });
 
-test("janela: juntar sem repetir, até 10, cada um até 30 MB, com o motivo de quem ficou de fora", () => {
-  const f = (n, bytes = 10) => ({ caminho: `/${n}`, nome: n, bytes });
-  let r = janela.juntarAnexos([f("a")], [f("a"), f("b")]);
-  assert.deepEqual(r.lista.map((x) => x.nome), ["a", "b"]);
-  assert.equal(r.recusa, null);
-  r = janela.juntarAnexos([], [f("grande", 31 * 1024 * 1024), f("ok")]);
-  assert.deepEqual(r.lista.map((x) => x.nome), ["ok"]);
-  assert.match(r.recusa, /grande tem mais de 30 MB/);
-  r = janela.juntarAnexos(Array.from({ length: 9 }, (_, i) => f(`x${i}`)), [f("y"), f("z"), f("w")]);
-  assert.equal(r.lista.length, 10);
-  assert.match(r.recusa, /2 ficaram de fora/);
-  assert.equal(janela.juntarAnexos([], [{ caminho: "", nome: "sem", bytes: 1 }]).lista.length, 0);
-});
-
 const E = (o) => ({ liberado: false, ligado: false, incluido: false, logado: true, aVenda: null, ...o });
 const VENDA = { rotulo: "Anexos na conversa", centavos: 9700, slug: "anexos" };
 
-test("janela: tamanho no chip e quando pode enviar", () => {
-  assert.equal(janela.rotuloDoTamanho(820), "820 B");
-  assert.equal(janela.rotuloDoTamanho(340 * 1024), "340 KB");
-  assert.equal(janela.rotuloDoTamanho(1.25 * 1024 * 1024), "1,3 MB");
-  assert.equal(janela.rotuloDoTamanho(12.4 * 1024 * 1024), "12 MB");
+test("janela: a mensagem sai com texto, ou com ao menos um arquivo", () => {
   assert.equal(janela.podeEnviar("  ", 0), false);
   assert.equal(janela.podeEnviar("  ", 1), true);
   assert.equal(janela.podeEnviar("oi", 0), true);
 });
 
-test("janela: o clipe só existe comprado e ligado; o arquivo solto vira chip, pede para ligar ou mostra a oferta", () => {
-  assert.equal(janela.clipeVisivel(null), false);
-  assert.equal(janela.clipeVisivel(E({})), false, "sem o adicional: a caixa como antes");
-  assert.equal(janela.clipeVisivel(E({ liberado: true })), false, "comprado e desligado");
-  assert.equal(janela.clipeVisivel(E({ liberado: true, ligado: true })), true);
-  assert.equal(janela.vistaDoSoltar(null), "lendo");
-  assert.equal(janela.vistaDoSoltar(E({ aVenda: VENDA })), "oferta", "arrastar deixou de ser de graça");
-  assert.equal(janela.vistaDoSoltar(E({ liberado: true })), "ligar");
-  assert.equal(janela.vistaDoSoltar(E({ liberado: true, ligado: true })), "anexar");
-  const o = janela.avisoDoSoltar(E({ aVenda: VENDA }), "oferta");
-  assert.equal(o.titulo, "Anexos na conversa · R$ 97/mês");
-  assert.match(o.texto, /R\$ 97 por mês/);
-  assert.equal(o.botao, "Abrir Módulos");
-  assert.match(janela.avisoDoSoltar(E({ liberado: true }), "ligar").texto, /Ligue em Módulos/);
+test("janela: arquivo solto sem ninguém cuidando dos arquivos vira o aviso que leva a Módulos, conforme a conta e o módulo", () => {
+  // Sem o adicional e à venda: a oferta com o preço (arrastar deixou de ser de graça em 19 dez 2026).
+  const o = janela.avisoDoSoltar(E({ aVenda: VENDA }));
+  assert.deepEqual([o.tipo, o.titulo, o.botao], ["cartao", "Anexos na conversa · R$ 97/mês", "Abrir Módulos"]);
+  assert.match(o.texto, /R\$ 97 por mês, à parte do plano\. Assine na página Módulos e instale o módulo dele nesta máquina\.$/);
+  // Com o adicional e sem o módulo ligado nesta máquina: é o caso de quem já usava os anexos antes de o módulo existir.
+  const m = janela.avisoDoSoltar(E({ liberado: true }));
+  assert.deepEqual([m.tipo, m.titulo, m.botao], ["cartao", "Anexos na conversa: falta o módulo nesta máquina", "Abrir Módulos"]);
+  assert.match(m.texto, /Instale ou ligue o módulo dele em Módulos › Anexos na conversa e arraste o arquivo de novo\.$/);
+  // Sem o adicional e fora de venda neste canal: a página Módulos não tem o cartão dele, então não há botão.
+  assert.deepEqual(janela.avisoDoSoltar(E({})), { tipo: "linha", texto: 'Arrastar arquivos para a conversa é do adicional "Anexos na conversa", que não está liberado para você e não está à venda por este app agora.' });
+  // Estado ainda não lido, e o recurso que ainda não montou nesta janela: uma linha.
+  const lendo = janela.avisoDoSoltar(null);
+  assert.equal(lendo.tipo, "linha");
+  assert.match(lendo.texto, /^Não consegui saber agora se a sua conta tem os anexos\./);
+  const montando = janela.avisoDoSoltar(E({ liberado: true, ligado: true }));
+  assert.equal(montando.tipo, "linha");
+  assert.match(montando.texto, /ainda não abriram nesta janela/);
+  // O que era das etiquetas e do cartão saiu daqui: mora no repositório do adicional (meu-bot-modulos/meu-bot-anexos).
+  for (const saiu of ["juntarAnexos", "rotuloDoTamanho", "clipeVisivel", "vistaDoSoltar", "cartaoAnexos", "DESCRICAO_ANEXOS"]) assert.equal(janela[saiu], undefined, saiu);
 });
 
-test("Módulos: o cartão dos anexos assina sem a compra e liga e desliga com ela", () => {
-  const venda = janela.cartaoAnexos(E({ aVenda: VENDA }));
-  assert.equal(venda.selo.texto, "R$ 97/mês");
-  assert.deepEqual(venda.acoes.map((a) => [a.acao, a.rotulo]), [["assinar", "Assinar · R$ 97/mês"], ["conferir", "Já assinei: conferir"]]);
-  assert.equal(venda.caminho, "/account/marketplace/anexos");
-  assert.deepEqual(janela.cartaoAnexos(E({})).acoes.map((a) => a.acao), ["marketplace", "conferir"], "sem preço no catálogo: o Marketplace");
-  assert.deepEqual(janela.cartaoAnexos(E({ logado: false, aVenda: VENDA })).acoes.map((a) => a.acao), ["marketplace"]);
-  const desl = janela.cartaoAnexos(E({ liberado: true }));
-  assert.deepEqual([desl.selo.texto, desl.acoes.map((a) => a.acao)], ["Desligado", ["ligar"]]);
-  const lig = janela.cartaoAnexos(E({ liberado: true, ligado: true }));
-  assert.deepEqual([lig.selo.texto, lig.selo.classe, lig.acoes.map((a) => a.acao)], ["Ligado", "pill-on", ["desligar"]]);
-  assert.match(janela.cartaoAnexos(E({ liberado: true, ligado: true, incluido: true })).linha, /super admin/);
+test("os anexos seguem a tabela dos adicionais: o direito é da conta, o módulo liga em cada máquina e o código da janela vem do repositório dele", () => {
+  const { regraDoAdicional } = require("../../dist/shared/adicionais.js");
+  assert.deepEqual(regraDoAdicional(core.ADDON_ANEXOS), { addon: "meu-bot-anexos", recurso: "anexos", modulo: "anexos", repo: "https://github.com/meu-bot-modulos/meu-bot-anexos", slug: "anexos", teste: true });
+  // O Ligar e o Desligar do cartão eram uma chave das configurações; hoje quem liga é o módulo, e a chave antiga é largada.
+  const { defaultSettings, normalizeSettings } = require("../../dist/main/app/settings-normalize.js");
+  assert.equal(Object.hasOwn(defaultSettings(), "anexos"), false);
+  assert.equal(Object.hasOwn(normalizeSettings({ anexos: true }), "anexos"), false);
+  for (const saiu of ["anexosLigados", "acessoAosAnexos", "ANEXOS_DESLIGADO_MSG", "SLUG_ANEXOS"]) assert.equal(core[saiu], undefined, saiu);
+  // As duas recusas do envio dizem o que fazer: assinar, ou instalar o módulo na máquina.
+  assert.match(core.ANEXOS_REQUIRED_MSG, /assine na página Módulos/);
+  assert.match(core.ANEXOS_SEM_MODULO_MSG, /instale ou ligue o módulo em Módulos › Anexos na conversa/);
+  // Os limites continuam do app (o recurso os recebe ao se inscrever), iguais aos do backend da máquina.
+  const { ANEXOS_MAX, ANEXO_MAX_BYTES } = require("../../dist/shared/anexos.js");
+  assert.deepEqual([ANEXOS_MAX, ANEXO_MAX_BYTES], [10, 30 * 1024 * 1024]);
+  assert.equal(backend.ANEXOS_MAX, ANEXOS_MAX);
 });
 
-test("main: ligado é a escolha da pessoa; sem escolha, só o super admin nasce ligado", () => {
-  assert.equal(core.anexosLigados(null, false), false, "quem compra liga");
-  assert.equal(core.anexosLigados(null, true), true, "super admin: incluído e ligado");
-  assert.equal(core.anexosLigados(false, true), false, "o super admin pode desligar");
-  assert.equal(core.anexosLigados(true, false), true);
-  const { normalizeSettings } = require("../../dist/main/app/settings-normalize.js");
-  assert.equal(normalizeSettings({}).anexos, null);
-  assert.equal(normalizeSettings({ anexos: true }).anexos, true);
-  assert.equal(normalizeSettings({ anexos: false }).anexos, false);
-  assert.equal(normalizeSettings({ anexos: "sim" }).anexos, null);
+test("main: o portão do envio é o do adicional na máquina da conversa, e o clipe pergunta pela máquina da janela", () => {
+  const a = ler("src/main/conversa/anexos.ts");
+  assert.match(a, /export function assertAnexos\(host: string\): void \{\n\s*const regra = regraDoAdicional\(ADDON_ANEXOS\);/);
+  assert.match(a, /if \(!direito\.liberado\) throw new Error\(ANEXOS_REQUIRED_MSG\);\n\s*if \(!adicionalRodaNaMaquina\(direito, maquinasDoAdicional\(regra\), host\)\) throw new Error\(ANEXOS_SEM_MODULO_MSG\);/);
+  assert.match(a, /export async function escolherAnexos\(win: BrowserWindow \| null, host: string\): Promise<AnexoEscolhido\[\]> \{\n\s*assertAnexos\(host\);/);
+  assert.match(ler("src/main/conversa/envio.ts"), /assertAnexos\(conv\.host\);/);
+  const { CLIENT_CHANNELS } = require("../../dist/main/ipc/ipc-policy.js");
+  assert.ok(CLIENT_CHANNELS.includes("anexos:escolher"));
+  for (const antigo of ["anexos:estado", "anexos:conferir", "anexos:assinar"]) assert.equal(CLIENT_CHANNELS.includes(antigo), false, antigo);
 });
 
-test("Módulos: o bloco Adicionais aparece também no app de um produto só (o Compartilhado)", () => {
+test("Módulos: o bloco Adicionais aparece também no app de um produto só (o Compartilhado), e o cartão dos anexos sai da tabela", () => {
   const pg = ler("src/renderer/modulos/modulos-page.ts");
   assert.equal((pg.match(/const adicionais = blocoAdicionais\(\); if \(adicionais !== null\) panel\.append\(adicionais\);/g) ?? []).length, 2, "com e sem produtos de módulos, fora da condição do Já incluído");
-  assert.match(pg, /deps\.anexos === null \? null : novoAdicional\("Anexos na conversa"/, "o cartão dos anexos sai de deps.anexos");
-  assert.match(ler("src/renderer/renderer.ts"), /anexos: !caps\.chat \? null : \{/);
-  assert.doesNotMatch(ler("src/renderer/renderer.ts"), /ligarSoltarCaminho/, "o caminho escrito de graça acabou");
+  assert.match(pg, /const ax = lugarDe\("meu-bot-anexos"\), fx = lugarDe\("meu-bot-fila"\);\n\s*const lista = \[ax, fx, /, "o cartão dos Anexos continua o primeiro, com o da Fila logo depois");
+  assert.doesNotMatch(pg, /deps\.anexos\b|cartaoAnexos|DESCRICAO_ANEXOS/, "o cartão escrito à mão saiu");
+  const r = ler("src/renderer/renderer.ts");
+  assert.match(r, /adicionaisDeRecurso: !caps\.chat \? null : \{/);
+  assert.doesNotMatch(r, /\n\s*anexos: !caps\.chat/);
+  assert.doesNotMatch(r, /ligarSoltarCaminho/, "o caminho escrito de graça acabou");
 });
 
 test("backend: uma regra Read por arquivo que existe, com o caminho absoluto e os padrões escapados", () => {
@@ -193,13 +188,40 @@ test("backend: o server.js passa as regras ao claude e o anexos.js vai no pacote
   assert.ok(BACKEND_RUNTIME_FILES.includes("anexos.js"));
 });
 
-test("a caixa tem o clipe ao lado do Novo, com nome para leitor de tela, e a faixa dos chips em cima do campo", () => {
+test("a caixa: o clipe ao lado do Novo só existe com um recurso cuidando dos arquivos, e as etiquetas vêm dele, acima do campo", () => {
   const html = ler("src/renderer/index.html");
   const caixa = /<footer class="composer">([\s\S]*?)<\/footer>/.exec(html)[1];
-  const ordem = ['id="anexos-faixa"', 'id="input"', 'id="btn-attach"', 'id="btn-new"', 'id="btn-send"'].map((t) => caixa.indexOf(t));
+  const ordem = ['id="acima-da-caixa"', 'id="input"', 'id="btn-attach"', 'id="btn-new"', 'id="btn-send"'].map((t) => caixa.indexOf(t));
   assert.ok(ordem.every((i) => i >= 0));
   assert.deepEqual(ordem, [...ordem].sort((a, b) => a - b));
   assert.match(caixa, /<button[^>]*id="btn-attach"[^>]*aria-label="[^"]+"/);
-  assert.match(caixa, /<button[^>]*id="btn-attach"[^>]*\shidden[\s>]/, "nasce escondido: só aparece com o adicional ligado");
-  assert.match(ler("src/renderer/style.css"), /\.anexos-faixa \{[^}]*overflow-x: auto/);
+  assert.match(caixa, /<button[^>]*id="btn-attach"[^>]*\shidden[\s>]/, "nasce escondido: só aparece com o recurso dos anexos montado");
+  assert.doesNotMatch(html, /anexos-faixa/, "a faixa das etiquetas é do recurso: ele a põe no espaço acima da caixa");
+  const css = ler("src/renderer/style.css");
+  assert.doesNotMatch(css, /\.anexos-faixa|\.anexo-chip/, "o estilo das etiquetas vai com o recurso");
+  // Ficam no core o clipe, o realce do arrastar e a bolha, que são de qualquer mensagem com arquivos.
+  for (const fica of [/\.composer \.btn-attach \{/, /\.composer-caixa\.soltando \{/, /\.msg-anexos \{/, /\.msg-anexo \{/]) assert.match(css, fica);
+  assert.match(ler("src/renderer/conversa/anexos.ts"), /if \(b !== null\) b\.hidden = ganchos\.quemCuidaDosArquivos\(\) === null;/);
+  assert.match(ler("src/renderer/renderer.ts"), /\n {2}pintarClipe\(\);\n {2}if \(!busy\) inputEl\.focus\(\);/, "a caixa repintada acerta o clipe");
+});
+
+test("arrastar: a caixa aceita o arquivo mesmo sem ninguém cuidando (senão o aviso nunca aparece), e o envio pergunta os arquivos a quem cuida", () => {
+  const j = ler("src/renderer/conversa/anexos.ts");
+  // Com dropEffect "none" o Chromium não entrega o `drop` (medido no app em 29 dez 2026): a caixa só recebia um `dragleave`.
+  assert.match(j, /ev\.dataTransfer\.dropEffect = "copy";\n\s*caixa\.classList\.toggle\("soltando", ganchos\.quemCuidaDosArquivos\(\) !== null\);/);
+  assert.doesNotMatch(j, /dropEffect = [^;\n]*"none"/);
+  assert.match(j, /if \(cuida === null\) \{ avisarSemAnexos\(\); return; \}/);
+  // Todo aviso relê o estado por trás (a oferta que não veio por falta de rede não fica colada), e o botão dele abre a
+  // página Módulos na lista, onde está o cartão, e não na ficha em que ela tinha ficado.
+  const aviso = j.slice(j.indexOf("function avisarSemAnexos("), j.indexOf("function ligarArrastar("));
+  assert.match(aviso, /const a = avisoDoSoltar\(estadoDoAdicional\(ADDON_ANEXOS\)\);\n[^\n]*\n[^\n]*\n  void relerAdicional\(ADDON_ANEXOS\);\n  if \(a\.tipo === "linha"\)/);
+  assert.match(ler("src/renderer/renderer.ts"), /aoAbrirModulos\(\(\) => modulosPage\?\.abrirNaLista\(\)\);/);
+  assert.match(ler("src/renderer/modulos/modulos-page.ts"), /const abrirNaLista = \(\): void => \{ aberto = null; guia = false; abrirLista\(\); render\(\); \};/);
+  assert.match(j, /cuida\.chegaram\(tab\.id, arquivos\.map\(\(f\) => \(\{ caminho: window\.meuBot\.caminhoDoArquivo\(f\), nome: f\.name, bytes: f\.size \}\)\), pastas\);/);
+  const e = ler("src/renderer/conversa/envio.ts");
+  assert.match(e, /const cuida = ganchos\.quemCuidaDosArquivos\(\);\n\s*const anexos = cuida\?\.daVez\(tab\.id\) \?\? \[\];/);
+  assert.match(e, /\n {2}cuida\?\.sairam\(tab\.id\);\n/);
+  assert.match(e, /ganchos\.quemCuidaDosArquivos\(\)\?\.voltaram\(tab\.id, anexos\);/);
+  // Durante a resposta, mensagem com arquivos não vai para quem guarda mensagens (a Fila leva só texto).
+  assert.match(e, /const fica = anexos\.length > 0 \? null : ganchos\.quemFica\(\);/);
 });

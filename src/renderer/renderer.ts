@@ -88,8 +88,8 @@ import { iniciarSuporteRemoto, ligarSuportePelaPaleta, ligarSuportePeloLink } fr
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
 import { receberDaWeb, enviarPorId, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
-import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAnexos, estadoDosAnexos, ligarAnexos, limparAnexos, mudarAnexos, pintarAnexos, relerAnexos } from "./conversa/anexos.js";
-import { ganchos } from "./conversa/ganchos.js";
+import { anexosNaBolha, aoAbrirModulos, ligarAnexos, pintarClipe } from "./conversa/anexos.js";
+import { ganchos, lugarAcimaDaCaixa } from "./conversa/ganchos.js";
 import type { FimDoTurno } from "./recursos/api.js";
 import { adicionaisDeRecurso, aoMudarAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, ligarAdicionais } from "./recursos/adicionais.js";
 import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline, ligarStatusline, mudarStatusline } from "./conversa/statusline.js";
@@ -633,7 +633,7 @@ function syncComposer(): void {
   hostPill.textContent = `bot: ${hostLabel(windowHost)}`;
   paintStatus(windowHost);
   paintContext(tab);
-  pintarAnexos();
+  pintarClipe();
   if (!busy) inputEl.focus();
 }
 
@@ -975,7 +975,6 @@ function detachTab(id: string): void {
 /** Depois de fechar/arquivar/excluir: ativa a aba vizinha. Sem nenhuma, a tela fica vazia (sem aba
  *  automática): Novo, Cmd+N ou a lista lateral abrem a próxima. */
 function afterTabGone(id: string): void {
-  limparAnexos(id);
   esquecerPergunta(id);
   if (conversaAcompanhada === id) acompanhar(null); // fechou a que acompanhava: se outra tomar a frente, o activate avisa
   if (activeId !== id) { renderSidebar(); return; }
@@ -2066,14 +2065,11 @@ async function restoreTabs(): Promise<void> {
 function applySettings(view: SettingsView): void {
   // O módulo da cobrinha foi instalado, ligado, desligado ou removido nesta máquina: a tela sem abas, as colunas vazias, o cartão e o guia acompanham.
   const cobrinhaMudou = settings !== null && moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_COBRINHA, windowHost) !== moduloDoAppNaMaquina(view.modulosDoApp, MODULO_COBRINHA, windowHost);
-  // Os anexos foram ligados ou desligados (nesta janela ou em outra): o clipe e o cartão releem o estado.
-  const anexosMudou = settings !== null && settings.anexos !== view.anexos;
   // O módulo Inspector (importado, ligado, desligado ou removido nesta máquina): a linha em Páginas acompanha.
   const inspectorMudou = settings !== null && moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_INSPECTOR, windowHost) !== moduloDoAppNaMaquina(view.modulosDoApp, MODULO_INSPECTOR, windowHost);
   settings = view;
   if (inspectorMudou) sincronizarInspector();
   if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
-  if (anexosMudou) void relerAnexos();
   setHostNicknames(view.hostNames);
   paintTopbarHost();
   // Antes dos terminais, que leem o claro ou escuro da janela.
@@ -2375,11 +2371,12 @@ sendBtn.addEventListener("click", () => {
   void sendMessage();
 });
 inputEl.addEventListener("input", () => cancelAutoSend());
-// Arrastar um arquivo ou pasta do Finder para a caixa escreve o endereço dele no texto, como no terminal.
-// Com o adicional de anexos, o arrastar vira chip (conversa/anexos.ts) e esta caixa sai da frente.
+// O clipe e o arrastar de arquivos para a caixa (conversa/anexos.ts): quem guarda os arquivos de cada conversa é o
+// recurso dos Anexos na conversa; sem ele ligado nesta máquina, o arquivo solto vira o aviso que leva a Módulos.
 ligarAnexos();
-// Os adicionais que são recursos do app (a Fila de mensagens): o cartão de cada um na página Módulos acompanha a conta.
-// A caixa de escrever não lê este estado: quem a destrava durante a resposta é o recurso montado (conversa/ganchos.ts).
+// Os adicionais que são recursos do app (os Anexos na conversa, a Fila de mensagens): o cartão de cada um na página
+// Módulos acompanha a conta. A caixa de escrever não lê este estado: quem a destrava durante a resposta e quem faz o
+// clipe aparecer é o recurso montado (conversa/ganchos.ts).
 if (caps.chat) ligarAdicionais();
 // O adicional "Status line": a linha de uso embaixo da conversa acompanha o estado dele (comprado, Pro, troca de conta).
 aoMudarStatusline(() => paintContext(active()));
@@ -2877,9 +2874,7 @@ void (async () => {
         ligada: () => cobrinhaLigada() === true,
         tutorial: ((): (() => void) | null => { const t = tutoriaisDoApp(caps.tutoriais).find((x) => x.id === COBRINHA.tutorial); return t === undefined ? null : () => openGuide(t); })(),
       },
-      // Adicional "Anexos na conversa" (bloco Adicionais): o estado é o do clipe (conversa/anexos.ts), em todo app com conversa.
-      anexos: !caps.chat ? null : { estado: estadoDosAnexos, assinar: assinarAnexos, conferir: conferirAnexos, mudar: mudarAnexos },
-      // Os adicionais que são recursos do app (bloco Adicionais; hoje, a Fila de mensagens): o cartão sai do recurso.json
+      // Os adicionais que são recursos do app (bloco Adicionais: os Anexos na conversa e a Fila de mensagens): o cartão sai do recurso.json
       // de cada um e do estado do add-on dele (recursos/adicionais.ts).
       adicionaisDeRecurso: !caps.chat ? null : { lista: adicionaisDeRecurso, estado: estadoDoAdicional, assinar: assinarAdicional, conferir: conferirAdicional },
       // Adicional "Status line" (bloco Adicionais), no mesmo molde, sem ligar e desligar: o estado é o da linha de uso (conversa/statusline.ts).
@@ -2920,7 +2915,6 @@ void (async () => {
       },
     });
     aoMudarCrm(() => modulosPage?.repintarLista());
-    aoMudarAnexos(() => modulosPage?.repintarLista());
     aoMudarAdicionais(() => modulosPage?.repintarLista());
     aoMudarStatusline(() => modulosPage?.repintarLista());
     aoMudarAcessoWeb(() => modulosPage?.repintarLista());
@@ -2929,7 +2923,8 @@ void (async () => {
     aoMudarSugestoes(() => modulosPage?.repintarLista());
     aoMudarControleExterno(() => modulosPage?.repintarLista());
     aoMudarTema(() => { modulosPage?.repintarLista(); rethemeTerminals(); });
-    aoAbrirModulos(() => modulosPage?.open());
+    // O aviso manda procurar o cartão "Anexos na conversa": a página abre na lista, e não na ficha em que tinha ficado.
+    aoAbrirModulos(() => modulosPage?.abrirNaLista());
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());
     // A página de um módulo pediu para levar um texto ao chat: só preenche; quem envia é a pessoa.
     // Planilha: só um cartão de confirmação acima da página do módulo (nada é lido sem a pessoa clicar).
@@ -3014,10 +3009,18 @@ void (async () => {
       criarAcimaDaCaixa: (recurso) => {
         const div = document.createElement("div");
         div.dataset["recurso"] = recurso;
-        acimaDaCaixaEl.append(div);
+        // Em ordem do id do recurso: o desenho não muda com a ordem em que os módulos foram instalados.
+        const blocos = [...acimaDaCaixaEl.children].filter((b): b is HTMLElement => b instanceof HTMLElement);
+        acimaDaCaixaEl.insertBefore(div, blocos[lugarAcimaDaCaixa(blocos.map((b) => b.dataset["recurso"] ?? ""), recurso)] ?? null);
         return div;
       },
       repintarCaixa: () => { syncComposer(); },
+      avisar: (conversa, texto) => {
+        const tab = tabs.get(conversa);
+        if (tab === undefined) return false;
+        addNotice(tab, texto, "warn");
+        return true;
+      },
     });
     ligarRecursos({
       api: window.meuBot,

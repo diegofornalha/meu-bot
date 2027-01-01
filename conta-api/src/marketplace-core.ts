@@ -97,7 +97,7 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     resumo: "Imagens, PDFs e qualquer arquivo na conversa com o agente, pelo clipe ou arrastando para a caixa.",
     descricao: "Anexe imagens, PDFs, textos e qualquer outro arquivo à conversa, pelo clipe ao lado do Novo ou arrastando para a caixa de escrever. O agente lê cada arquivo antes de responder, no computador onde ele roda: se for outra máquina, o app leva o arquivo até lá. Vale em todos os apps com conversa, inclusive o Claude Code Compartilhado. É uma assinatura mensal, à parte do plano do agente.",
     inclui: ["Liga e desliga na página Módulos do app", "O clipe ao lado do Novo e o arrastar para a caixa", "Até 10 arquivos de até 30 MB por mensagem", "Imagens, PDFs e textos lidos direto; outros formatos, o agente abre com as ferramentas dele"],
-    exige: "Depois do pagamento, é só ligar em Módulos › Anexos na conversa, sem nada para instalar.",
+    exige: "Depois do pagamento, instale em Módulos › Anexos na conversa: o módulo já sai ligado. Instale uma vez em cada máquina em que for anexar arquivos.",
   },
   "meu-bot-acervo": {
     slug: "acervo", tipo: "app", nome: "Acervo",
@@ -118,7 +118,7 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     resumo: "Escreva as próximas mensagens enquanto o agente ainda responde; elas entram na fila e seguem sozinhas, uma de cada vez.",
     descricao: "Sem a fila, a caixa de escrever espera o agente terminar de responder. Com ela, você continua escrevendo: cada mensagem entra numa fila acima da caixa e segue sozinha, na ordem, quando a resposta termina. Dá para editar ou tirar uma mensagem da fila antes de ela sair, e parar a resposta pausa a fila em vez de mandar a próxima. Vale em todos os apps com conversa, inclusive o Claude Code Compartilhado. É uma assinatura mensal, à parte do plano do agente.",
     inclui: ["Liga e desliga na página Módulos do app", "Escrever a próxima mensagem sem esperar a resposta acabar", "As mensagens saem sozinhas, uma de cada vez, na ordem", "Editar, tirar ou limpar o que está na fila; parar a resposta pausa a fila"],
-    exige: "Depois do pagamento, é só ligar em Módulos › Fila de mensagens, sem nada para instalar.",
+    exige: "Depois do pagamento, instale em Módulos › Fila de mensagens: o módulo já sai ligado. Instale uma vez em cada máquina em que quiser a fila.",
   },
   "meu-bot-statusline": {
     slug: "statusline", tipo: "app", nome: "Status line",

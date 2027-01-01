@@ -12,14 +12,13 @@ import { el } from "../lib/dom.js";
 import { avisoLimiteNoChat } from "../lib/contas-claude.js";
 import type { AnexoEscolhido } from "../../shared/ipc";
 import { podeEnviar } from "../lib/anexos-core.js";
-import { anexosDaAba, devolverAnexos, limparAnexos } from "./anexos.js";
 import { criarVoltaDoTurno, faseAoTerminar } from "../lib/envio-core.js";
 import type { FimDoTurno, ResultadoDoEnvio } from "../recursos/api.js";
 import { ganchos } from "./ganchos.js";
 import { ordemNaConversa } from "./acesso-web.js";
 import { TEXTO_RETOMADA, avisoDaNovaTentativa, avisoDaRetomada, novaTentativa, passoDaRetomada } from "../../shared/retomada.js";
 
-/** `anexos`: os chips da aba (add-on meu-bot-anexos); com eles a mensagem pode ir sem texto. */
+/** `anexos`: os arquivos que vão com a mensagem (quem os guarda é o recurso dos Anexos na conversa, ./ganchos.ts › quemCuidaDosArquivos); com eles a mensagem pode ir sem texto. */
 export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEscolhido[] = []): Promise<void> {
   const text = raw.trim();
   if (!podeEnviar(text, anexos.length) || tab.busy) return;
@@ -44,11 +43,12 @@ export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEsco
     await window.meuBot.send(tab.id, text, anexos.map((a) => a.caminho));
   } catch (err) {
     // Recusa antes do turno (os anexos: sem o adicional, arquivo que sumiu, cópia que falhou): a mensagem não entrou
-    // na conversa, então a bolha sai e o texto e os chips voltam para a caixa.
+    // na conversa, então a bolha sai, o texto volta para a caixa e os arquivos voltam para quem os guardava (se ele
+    // saiu nesse meio-tempo, só o texto volta).
     if (anexos.length > 0) {
       bolha.remove();
       ctx.patchIndex(tab.id, { messages: antes });
-      devolverAnexos(tab.id, anexos);
+      ganchos.quemCuidaDosArquivos()?.voltaram(tab.id, anexos);
       if (tab.id === ctx.activeId && ctx.inputEl.value === "") ctx.inputEl.value = text; else if (tab.id !== ctx.activeId && tab.draft === "") tab.draft = text;
     }
     ctx.addNotice(tab, ipcErrorText(err), "error");
@@ -181,13 +181,15 @@ export async function sendMessage(): Promise<void> {
   const tab = ctx.active();
   if (tab === null) return;
   const text = ctx.inputEl.value;
-  const anexos = anexosDaAba(tab.id);
+  // Os arquivos que esperam nesta conversa estão com quem cuida deles (o recurso dos Anexos na conversa); sem ele, nenhum.
+  const cuida = ganchos.quemCuidaDosArquivos();
+  const anexos = cuida?.daVez(tab.id) ?? [];
   if (!podeEnviar(text, anexos.length)) return;
   // "Permitir acesso remoto" é com o app, não com o agente: vale até com uma resposta em andamento.
   if (anexos.length === 0 && ordemNaConversa(tab, text)) { ctx.inputEl.value = ""; tab.draft = ""; return; }
   // Resposta em andamento: nada sai até ela acabar, a não ser que um recurso fique com a mensagem (o da Fila de
-  // mensagens a guarda acima da caixa e a manda quando a resposta terminar). Só texto: com anexos, texto e chips
-  // ficam na caixa até a resposta acabar. Se o recurso falhar ao ficar com ela, o texto também continua na caixa.
+  // mensagens a guarda acima da caixa e a manda quando a resposta terminar). Só texto: com anexos, o texto e os
+  // arquivos ficam onde estão até a resposta acabar. Se o recurso falhar ao ficar com ela, o texto também continua na caixa.
   if (tab.busy) {
     const fica = anexos.length > 0 ? null : ganchos.quemFica();
     if (fica === null || !fica.ficar(tab.id, text)) return;
@@ -197,7 +199,7 @@ export async function sendMessage(): Promise<void> {
   }
   ctx.inputEl.value = "";
   tab.draft = "";
-  limparAnexos(tab.id);
+  cuida?.sairam(tab.id);
   // Mandar à mão tira a pausa de quem guarda mensagens: a fila volta a andar depois desta resposta.
   ganchos.mandouAMao(tab.id);
   await sendText(tab, text, anexos);

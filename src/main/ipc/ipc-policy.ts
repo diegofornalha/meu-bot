@@ -47,7 +47,7 @@ export const SHARED_CHANNELS = [
 export const CLIENT_CHANNELS = [
   // conversas com o agente
   "chat:send", "chat:cancel", "chat:retomada-cancelar", "chat:new", "chat:list", "chat:rename", "chat:set-model", "chat:reorder", "chat:close",
-  "chat:delete", "chat:apagadas", "chat:open", "chat:archive", "chat:pin", "chat:unread", "chat:link", "chat:duplicate", "chat:branch", "lateral:perguntar", "lateral:parar", "lateral:continuar", "arquivos:ver", "arquivos:diferenca", "arquivos:desfazer", "chat:mcps-agora", "chat:pergunta-responder", "chat:pergunta-pendente", "chat:export", "claude-import:listar", "claude-import:previa", "claude-import:importar", "claude-import:cancelar", "claude-import:apagar", "chat:reference", "anexos:estado", "anexos:conferir", "anexos:assinar", "anexos:escolher", "adicional:estado", "adicional:conferir", "adicional:assinar", "ui:tab-menu", "ui:notify", "ui:notify-test", "alerts:get", "alerts:set", "license:get",
+  "chat:delete", "chat:apagadas", "chat:open", "chat:archive", "chat:pin", "chat:unread", "chat:link", "chat:duplicate", "chat:branch", "lateral:perguntar", "lateral:parar", "lateral:continuar", "arquivos:ver", "arquivos:diferenca", "arquivos:desfazer", "chat:mcps-agora", "chat:pergunta-responder", "chat:pergunta-pendente", "chat:export", "claude-import:listar", "claude-import:previa", "claude-import:importar", "claude-import:cancelar", "claude-import:apagar", "chat:reference", "anexos:escolher", "adicional:estado", "adicional:conferir", "adicional:assinar", "ui:tab-menu", "ui:notify", "ui:notify-test", "alerts:get", "alerts:set", "license:get",
   "backend:account",
   // entrada rápida (quickEntry.ts registra sozinho, e só sobe com caps.chat)
   "ui:quick-toggle", "quick:submit", "quick:hide", "quick:ack",

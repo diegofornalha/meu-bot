@@ -155,8 +155,9 @@ dia o usuário pediu o app o mais enxuto possível, com um repositório para cad
    que se instala assim e ainda tem o código no core: assinado, Instalar; com o módulo ligado, o botão do recurso.
    Se ele também precisa ensinar o agente, o molde é o Tema pelo chat: o cartão instala um módulo de repositório
    cujo `produto` é o próprio add-on (`src/shared/tema.ts`, `src/renderer/modulos/modulos-tema-core.ts`). Os
-   adicionais que ainda não se instalam (os Anexos, que ligam direto pelo cartão, a Status line e o Esforço) são de
-   antes desse padrão e migram um por PR.
+   adicionais que ainda não se instalam (a Status line e o Esforço) são de antes desse padrão e migram um por PR;
+   os que já migraram com o código da janela (a Fila, os Anexos) são recursos, pela receita de
+   `docs/guia/recursos.md` › "Recurso que é um adicional".
 3. **Se é pago**, o add-on: `ADDONS` em `src/main/app/variant-core.ts` (`modulos: false`), a cópia em
    `backend-colima/licenca.js` (sobe a versão do backend) e, no site, `ADDONS_DA_CONTA` quando vale pela conta,
    `FICHAS` e `ABACATEPAY_ADDONS` (só no staging; produção é decisão do usuário).

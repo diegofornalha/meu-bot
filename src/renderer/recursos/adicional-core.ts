@@ -7,8 +7,8 @@
  * mesmos para todos. Sem DOM: testável com node --test.
  */
 import type { AdicionalDoRecurso, AdicionalEstado } from "../../shared/ipc";
+import type { VistaDoCartao } from "../lib/cartao-adicional.js";
 import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
-import type { VistaCartaoAnexos } from "../lib/anexos-core.js";
 import { situacao } from "../modulos/modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
@@ -20,7 +20,7 @@ export type ModuloDoAdicional = NaJanela<Parameters<typeof situacao>[0]>;
  * não dá o direito: sem o adicional, o cartão é a oferta mesmo com o módulo ligado. `a`: as frases e a concordância
  * que o `recurso.json` traz. `slug`: a página dele no Marketplace quando o catálogo não diz qual é (a da regra).
  */
-export function vistaDoAdicional(e: AdicionalEstado, naMaquina: ModuloDoAdicional, a: Pick<AdicionalDoRecurso, "genero" | "falta" | "ligado" | "desligado" | "venda">, slug: string): VistaCartaoAnexos | null {
+export function vistaDoAdicional(e: AdicionalEstado, naMaquina: ModuloDoAdicional, a: Pick<AdicionalDoRecurso, "genero" | "falta" | "ligado" | "desligado" | "venda">, slug: string): VistaDoCartao | null {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? slug);
   if (e.liberado) {
     const origem = e.incluido ? `Incluíd${a.genero} na sua conta de super admin.` : e.peloTeste === true ? `Incluíd${a.genero} no seu teste grátis.` : `Assinad${a.genero} na sua conta.`;

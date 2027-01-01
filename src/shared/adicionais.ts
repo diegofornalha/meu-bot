@@ -44,6 +44,10 @@ export interface RegraDoAdicional {
 export const ADICIONAIS_DO_APP: readonly RegraDoAdicional[] = [
   // Fila de mensagens: o que se escreve durante a resposta espera acima da caixa.
   { addon: "meu-bot-fila", recurso: "fila", modulo: "fila", repo: "https://github.com/meu-bot-modulos/meu-bot-fila", slug: "fila", teste: true },
+  // Anexos na conversa: o clipe ao lado do Novo, o arrastar para a caixa e as etiquetas do que vai com a mensagem. Levar o
+  // arquivo à máquina do agente e mostrar o nome na bolha continuam no core (src/main/conversa/anexos.ts): a mensagem
+  // com arquivos só sai para a máquina em que este adicional roda (`assertAnexos`).
+  { addon: "meu-bot-anexos", recurso: "anexos", modulo: "anexos", repo: "https://github.com/meu-bot-modulos/meu-bot-anexos", slug: "anexos", teste: true },
 ];
 
 /** A regra do add-on; null para o que não é um adicional desta tabela. */

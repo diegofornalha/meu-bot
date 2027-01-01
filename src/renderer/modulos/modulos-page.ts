@@ -23,7 +23,7 @@ import { moduloReferenceText } from "../lib/reference.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
 import { COBRINHA, cartaoCobrinha, chaveDaTelaVazia, chaveDosVistosNaTelaVazia, guardarTelaVazia, lerTelaVazia, telaVaziaEhPadrao, telaVaziaPadrao, telaVaziaVale } from "./modulos-cobrinha.js";
-import { DESCRICAO_ANEXOS, cartaoAnexos, type VistaCartaoAnexos } from "../lib/anexos-core.js";
+import type { VistaDoCartao } from "../lib/cartao-adicional.js";
 import { regraDoAdicional } from "../../shared/adicionais.js";
 import { vistaDoAdicional } from "../recursos/adicional-core.js";
 import { DESCRICAO_STATUSLINE, cartaoStatusline } from "../lib/statusline-adicional-core.js";
@@ -80,17 +80,12 @@ export interface ModulosPageDeps {
    */
   cobrinha: { ligada(): boolean; tutorial: (() => void) | null } | null;
   /**
-   * O adicional "Anexos na conversa" (bloco Adicionais, lib/anexos-core.ts › cartaoAnexos): sem a compra, Assinar;
-   * comprado (ou incluído para o super admin), Ligar e Desligar. O estado é o do clipe (conversa/anexos.ts); null =
-   * app sem conversa. Aparece também no app de um produto só (o Compartilhado), que não mostra o "Já incluído".
-   */
-  anexos: { estado(): AnexosEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<AnexosEstado>; mudar(ligar: boolean): Promise<void> } | null;
-  /**
-   * Os adicionais que são recursos do app (src/shared/adicionais.ts; o primeiro é a "Fila de mensagens"): o código de
-   * cada um mora no repositório dele, e o cartão sai do `recurso.json` de lá e da lista de módulos desta página
-   * (recursos/adicional-core.ts › vistaDoAdicional), no molde do cartão do Tema: instala o módulo do repositório, em
-   * vez de ligar e desligar. `lista` são os que este app leva; o direito de cada um é o da conta
-   * (recursos/adicionais.ts). null = app sem conversa.
+   * Os adicionais que são recursos do app (src/shared/adicionais.ts: a "Fila de mensagens" e os "Anexos na
+   * conversa"): o código de cada um mora no repositório dele, e o cartão sai do `recurso.json` de lá e da lista de
+   * módulos desta página (recursos/adicional-core.ts › vistaDoAdicional), no molde do cartão do Tema: instala o módulo
+   * do repositório, em vez de ligar e desligar. `lista` são os que este app leva; o direito de cada um é o da conta
+   * (recursos/adicionais.ts). null = app sem conversa. Aparecem também no app de um produto só (o Compartilhado), que
+   * não mostra o "Já incluído".
    */
   adicionaisDeRecurso: { lista(): readonly RecursoInfo[]; estado(addon: string): AdicionalEstado | null; assinar(addon: string): Promise<ModuloAssinarResultado>; conferir(addon: string): Promise<AdicionalEstado> } | null;
   /** O adicional "Status line" (lib/statusline-adicional-core.ts › cartaoStatusline), sem ligar e desligar; o estado é o da linha de uso. */
@@ -139,7 +134,7 @@ const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1,
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
-export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; naLateral: () => ModuloNaLateral[]; /** Os módulos de agente ligados, para o menu de modos. */ agentes: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void>; /** Pedidos de fora da página (a lista dos MCPs, conversa/mcps.ts). */ situacaoDoModulo: (id: string) => Promise<ModuloDoTema>; rotuloDoModulo: (id: string) => string | null; instalarPeloLink: (repositorio: string) => Promise<void>; abrirFichaDoModulo: (id: string, ligar: boolean) => Promise<void>; daTelaVazia: () => ModuloNaLateral | null; escolherTelaVazia: (m: ModuloNaLateral | null) => void; prepararTelaVazia: () => Promise<void> | null } {
+export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; /** A página na lista, mesmo que tenha ficado na ficha de um módulo: para quem manda procurar um cartão dela. */ abrirNaLista: () => void; naLateral: () => ModuloNaLateral[]; /** Os módulos de agente ligados, para o menu de modos. */ agentes: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void>; /** Pedidos de fora da página (a lista dos MCPs, conversa/mcps.ts). */ situacaoDoModulo: (id: string) => Promise<ModuloDoTema>; rotuloDoModulo: (id: string) => string | null; instalarPeloLink: (repositorio: string) => Promise<void>; abrirFichaDoModulo: (id: string, ligar: boolean) => Promise<void>; daTelaVazia: () => ModuloNaLateral | null; escolherTelaVazia: (m: ModuloNaLateral | null) => void; prepararTelaVazia: () => Promise<void> | null } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
   let page: PageTab | null = null;
@@ -725,17 +720,17 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
 
   /*
    * ---------- os adicionais (Adicionais): "Anexos na conversa", "Fila de mensagens", "Status line"… ----------
-   * Todos seguem o mesmo caminho na compra: assinar e a espera do pagamento. Depois, o módulo do app liga e desliga
-   * no cartão, e o adicional com repositório (o Tema, as Sugestões e os da tabela, como a Fila de mensagens) instala
-   * o módulo dele. Cada um guarda o seu estado de tela (ocupado, espera, erro) e desenha o cartão pela vista pura dele
-   * (cartaoAnexos…). O adicional da tabela não tem vista própria aqui: o cartão sai do `recurso.json` dele
-   * (vistaDoAdicional).
+   * Todos seguem o mesmo caminho na compra: assinar e a espera do pagamento. Depois, o adicional com repositório (o
+   * Tema, as Sugestões e os da tabela: os Anexos na conversa e a Fila de mensagens) instala o módulo dele, e os outros
+   * já valem ou levam ao lugar onde se configuram. Cada um guarda o seu estado de tela (ocupado, espera, erro) e
+   * desenha o cartão pela vista pura dele (cartaoStatusline…). O adicional da tabela não tem vista própria aqui: o
+   * cartão sai do `recurso.json` dele (vistaDoAdicional).
    */
-  type DepAdicional = NonNullable<ModulosPageDeps["anexos"]>;
-  interface Adicional { rotulo: string; icone: NomeIcone; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; /** O adicional que é também um módulo, pela tabela (src/shared/adicionais.ts): o módulo na máquina e o repositório que o Instalar importa. null = os que têm o caminho escrito à mão (o Tema, as Sugestões) e os que não são módulo. */ modulo: { id: string; repo: string } | null; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
+  /** O que o cartão de um adicional pede a quem guarda o estado dele (o formato vem do primeiro que teve cartão, os anexos). */
+  interface DepAdicional { estado(): AnexosEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<AnexosEstado>; mudar(ligar: boolean): Promise<void> }
+  interface Adicional { rotulo: string; icone: NomeIcone; classe: string; descricao: string; vista(e: AnexosEstado): VistaDoCartao; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; /** O adicional que é também um módulo, pela tabela (src/shared/adicionais.ts): o módulo na máquina e o repositório que o Instalar importa. null = os que têm o caminho escrito à mão (o Tema, as Sugestões) e os que não são módulo. */ modulo: { id: string; repo: string } | null; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
   const novoAdicional = (rotulo: string, ic: Adicional["icone"], classe: string, descricao: string, vista: Adicional["vista"], dep: DepAdicional, configurar: (() => void) | null = null, area = "Conversa"): Adicional =>
     ({ rotulo, icone: ic, classe, descricao, vista, dep, configurar, area, modulo: null, ocupado: false, espera: null, erro: null, info: null, timer: null });
-  const ax: Adicional | null = deps.anexos === null ? null : novoAdicional("Anexos na conversa", "paperclip", "modulo-cartao-anexos", DESCRICAO_ANEXOS, cartaoAnexos, deps.anexos);
   /**
    * Os cartões dos adicionais que são recursos, pelo add-on. Seguem o padrão do Tema e das Sugestões (o direito é da
    * conta e o módulo liga em cada máquina), com o módulo e o repositório vindos da tabela (src/shared/adicionais.ts) em
@@ -863,16 +858,16 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
   /** "Adicionais": o que se assina à parte e vale em qualquer app com conversa (os anexos, a fila de mensagens e a status line). */
   function blocoAdicionais(): HTMLElement | null {
-    // Os adicionais que são recursos: cada um no lugar que o cartão dele tinha quando o código morava aqui (a Fila de
-    // mensagens, depois dos Anexos); o que não tem lugar marcado vai para o fim.
+    // Os adicionais que são recursos: cada um no lugar que o cartão dele tinha quando o código morava aqui (os Anexos
+    // na conversa e, depois deles, a Fila de mensagens); o que não tem lugar marcado vai para o fim.
     const recursos = new Map<string, Adicional>();
     for (const info of deps.adicionaisDeRecurso?.lista() ?? []) { const ad = adicionalAparece(info) ? adicionalDoRecurso(info) : null; if (ad !== null && info.adicional !== null) recursos.set(info.adicional.addon, ad); }
     const lugarDe = (addon: string): Adicional | null => { const ad = recursos.get(addon) ?? null; recursos.delete(addon); return ad; };
-    const fx = lugarDe("meu-bot-fila");
+    const ax = lugarDe("meu-bot-anexos"), fx = lugarDe("meu-bot-fila");
     const lista = [ax, fx, esforcoAparece() ? ex : null, mx, sx, cx, temaAparece() ? tx : null, sugestoesAparece() ? gx : null, acessoWebAparece() ? wx : null, ...recursos.values()].filter((a): a is Adicional => a !== null);
     if (lista.length === 0) return null;
     const box = el("div", "modulos-bloco");
-    box.append(el("h3", "", "Adicionais"), el("p", "hint modulos-origem", "Assinados à parte, na sua conta meu-bot; depois de assinar, é só ligar aqui."));
+    box.append(el("h3", "", "Adicionais"), el("p", "hint modulos-origem", "Assinados à parte, na sua conta meu-bot. Os que têm módulo próprio se instalam aqui, uma vez em cada máquina."));
     const grade = el("div", "modulo-cartoes");
     for (const a of lista) grade.append(cartaoDoAdicional(a));
     box.append(grade);
@@ -1262,6 +1257,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (page === null) { page = deps.definePage("modulos", "Módulos", panel, render); void atualizar(); }
     deps.openPage(page);
   };
+  /** A página na lista, mesmo que a pessoa a tenha deixado na ficha de um módulo: quem chama manda procurar um cartão dela. */
+  const abrirNaLista = (): void => { aberto = null; guia = false; abrirLista(); render(); };
   /** A linha de um módulo na lateral: a página dele quando pode abrir; senão a ficha; sumiu da máquina, a lista. */
   async function abrirDaLateral(id: string): Promise<void> {
     if (listas === null) { abrirLista(); while (listas === null && (lendo || baixando)) await new Promise((r) => setTimeout(r, 150)); }
@@ -1316,6 +1313,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     daTelaVazia,
     escolherTelaVazia,
     prepararTelaVazia,
+    abrirNaLista,
     open: abrirLista,
   };
 }

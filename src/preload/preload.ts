@@ -199,10 +199,7 @@ const sharedApi: MeuBotSharedApi = {
 /** Só o meu-bot normal (no admin, o main recusa). */
 const clientApi: MeuBotClientApi = {
   send: (conversationId: string, text: string, anexos?: readonly string[]) => ipcRenderer.invoke("chat:send", { conversationId, text, ...(anexos === undefined || anexos.length === 0 ? {} : { anexos: [...anexos] }) }),
-  anexosEstado: () => ipcRenderer.invoke("anexos:estado", {}),
-  anexosConferir: () => ipcRenderer.invoke("anexos:conferir", {}),
   anexosEscolher: () => ipcRenderer.invoke("anexos:escolher", {}),
-  anexosAssinar: () => ipcRenderer.invoke("anexos:assinar", {}),
   adicionalEstado: (addon: string) => ipcRenderer.invoke("adicional:estado", { addon }),
   adicionalConferir: (addon: string) => ipcRenderer.invoke("adicional:conferir", { addon }),
   adicionalAssinar: (addon: string) => ipcRenderer.invoke("adicional:assinar", { addon }),

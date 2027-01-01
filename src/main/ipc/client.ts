@@ -22,7 +22,7 @@ import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, assertCrm, assertGoogle, assertNavegador } from "../licenca/acesso";
 import { caminhosDoPedido } from "../conversa/anexos-core";
-import { conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos } from "../conversa/anexos";
+import { escolherAnexos } from "../conversa/anexos";
 import { anotarModulosDosAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, importacoesDeModulo, lerModulosNaAbertura, moduloDoAdicionalMudou } from "../licenca/adicional";
 import { excluirConversa } from "../conversa/excluir";
 import { assinarAcessoWeb, conferirAcessoWeb, estadoDoAcessoWeb, mudarAcessoWeb, permitirAcessoWeb, preferirNoAcessoWeb, removerNavegador } from "../acesso-web/acesso-web";
@@ -824,16 +824,14 @@ export function registerClientIpc(): void {
     const text = typeof p?.text === "string" ? p.text.trim() : "";
     const conv = typeof p?.conversationId === "string" ? getConversation(p.conversationId) : undefined;
     // Anexos (add-on meu-bot-anexos): caminhos deste computador; com eles a mensagem pode ir sem texto. A recusa dos
-    // anexos é um erro do invoke (não um chat:error): a janela devolve a mensagem e os chips para a caixa.
+    // anexos é um erro do invoke (não um chat:error): a janela devolve a mensagem à caixa e os arquivos ao recurso.
     const caminhos = caminhosDoPedido(p?.anexos);
     if (ctx === null || (text === "" && caminhos.length === 0) || conv === undefined || conv.host !== ctx.host) return;
     await mandarNaConversa(conv, text, caminhos, (canal, dados) => { if (!ctx.win.isDestroyed()) ctx.win.webContents.send(canal, dados); });
   });
-  // Anexos na conversa (add-on meu-bot-anexos): o estado do clipe, o seletor de arquivos e a releitura depois da compra.
-  handleClient("anexos:estado", async () => estadoDosAnexos());
-  handleClient("anexos:conferir", async () => conferirAnexos());
-  handleClient("anexos:assinar", async () => assinarAnexos());
-  handleClient("anexos:escolher", async (event) => { const ctx = hostFromEvent(event); return escolherAnexos(ctx?.win ?? null); });
+  // Anexos na conversa (add-on meu-bot-anexos): o seletor de arquivos do clipe, na janela de uma máquina em que o
+  // adicional roda. O estado, o Assinar e a releitura depois da compra são os de todos os adicionais (logo abaixo).
+  handleClient("anexos:escolher", async (event) => { const ctx = hostFromEvent(event); if (ctx === null) throw new Error("janela sem máquina"); return escolherAnexos(ctx.win, ctx.host); });
   // Adicionais que seguem o padrão do Tema (src/shared/adicionais.ts; hoje, a Fila de mensagens): o código roda na
   // janela, do repositório dele; aqui só o estado do cartão na máquina desta janela, o checkout e a releitura depois da
   // compra, um caminho para todos. Instalar, ligar e desligar são do módulo (os canais `modulos:*`).

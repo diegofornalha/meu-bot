@@ -1,10 +1,10 @@
 // O encaixe da conversa para os recursos do app (src/renderer/conversa/ganchos.ts): o que cada recurso inscreveu, a
-// repartição dos avisos, quem fica com a mensagem mandada durante a resposta e o que sai quando o recurso é
-// desmontado. A conversa nunca quebra por causa de um recurso.
+// repartição dos avisos, quem fica com a mensagem mandada durante a resposta, quem cuida dos arquivos das mensagens
+// (contrato 3) e o que sai quando o recurso é desmontado. A conversa nunca quebra por causa de um recurso.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { criarGanchosDaConversa } = await import("../../dist/renderer/conversa/ganchos.js");
+const { criarGanchosDaConversa, lugarAcimaDaCaixa } = await import("../../dist/renderer/conversa/ganchos.js");
 
 /** Os ganchos sobre uma conversa de mentira: anota o que a conversa foi chamada a fazer e o que ficou no registro. */
 function conversa() {
@@ -18,6 +18,7 @@ function conversa() {
     focarCaixa: () => { feito.push("foco"); },
     criarAcimaDaCaixa: (recurso) => { feito.push(`criou:${recurso}`); return { recurso, remove() { feito.push(`tirou:${recurso}`); } }; },
     repintarCaixa: () => { feito.push("repintou"); },
+    avisar: (c, texto) => { feito.push(`aviso:${c}:${texto}`); return c === "c1"; },
   };
   return { g, app, feito, logs };
 }
@@ -173,4 +174,109 @@ test("recurso solto no meio de um aviso não ouve mais nada, nem o resto desse a
   g.conversaLiberou("c1", "ok");
   assert.deepEqual(visto, ["aa 1", "cc", "cc"]);
   assert.deepEqual(logs, []);
+});
+
+/** Quem cuida dos arquivos, de mentira: guarda por conversa e anota o que o core pediu. */
+function cuidador(feito) {
+  const guardado = new Map();
+  return {
+    chegaram: (conversa, arquivos, pastas) => { guardado.set(conversa, [...(guardado.get(conversa) ?? []), ...arquivos]); feito.push(`chegaram:${conversa}:${arquivos.length}:${pastas}`); },
+    daVez: (conversa) => guardado.get(conversa) ?? [],
+    sairam: (conversa) => { guardado.delete(conversa); feito.push(`sairam:${conversa}`); },
+    voltaram: (conversa, arquivos) => { guardado.set(conversa, [...arquivos]); feito.push(`voltaram:${conversa}:${arquivos.length}`); },
+  };
+}
+
+test("arquivos da mensagem: sem ninguém cuidando não há a quem entregar; quem se inscreve recebe os limites e a caixa é repintada", () => {
+  const { g, app, feito } = conversa();
+  assert.equal(g.quemCuidaDosArquivos(), null);
+  g.ligar(app);
+  assert.equal(g.quemCuidaDosArquivos(), null);
+  const c = g.doRecurso("anexos");
+  const quem = cuidador(feito);
+  assert.deepEqual(c.cuidarDosArquivos(quem), { porMensagem: 10, bytesPorArquivo: 30 * 1024 * 1024 }, "os limites que o processo principal cobra");
+  assert.deepEqual(feito, ["repintou"], "o clipe aparece na hora");
+  const cuida = g.quemCuidaDosArquivos();
+  const a = { caminho: "/tmp/a.pdf", nome: "a.pdf", bytes: 10 };
+  assert.equal(cuida.chegaram("c1", [a], 2), true);
+  assert.deepEqual(cuida.daVez("c1"), [a]);
+  assert.deepEqual(cuida.daVez("c2"), []);
+  cuida.sairam("c1");
+  assert.deepEqual(cuida.daVez("c1"), []);
+  cuida.voltaram("c1", [a]);
+  assert.deepEqual(cuida.daVez("c1"), [a]);
+  assert.deepEqual(feito, ["repintou", "chegaram:c1:1:2", "sairam:c1", "voltaram:c1:1"]);
+  // Um recurso se inscreve uma vez, com as quatro funções; pedir errado não inscreve ninguém.
+  assert.throws(() => c.cuidarDosArquivos(quem), /já foi chamado: um recurso se inscreve uma vez/);
+  for (const falta of ["chegaram", "daVez", "sairam", "voltaram"]) assert.throws(() => g.doRecurso("outro").cuidarDosArquivos({ ...quem, [falta]: undefined }), new RegExp(`conversa\\.cuidarDosArquivos\\(\\): falta ${falta}\\(\\)`));
+  for (const torto of [null, undefined, "x", 7]) assert.throws(() => g.doRecurso("outro").cuidarDosArquivos(torto), /conversa\.cuidarDosArquivos\(\): falta chegaram\(\)/);
+  g.soltar("anexos");
+  assert.equal(g.quemCuidaDosArquivos(), null, "as tentativas recusadas do outro recurso não o inscreveram");
+});
+
+test("arquivos da mensagem: o que o recurso devolve é conferido, e o recurso que lança não derruba o envio", () => {
+  const { g, app, logs } = conversa();
+  g.ligar(app);
+  let devolve = [];
+  g.doRecurso("anexos").cuidarDosArquivos({ chegaram: () => { throw new Error("quebrei ao receber"); }, daVez: () => devolve, sairam: () => { throw new Error("quebrei ao sair"); }, voltaram: () => { throw new Error("quebrei ao voltar"); } });
+  const cuida = g.quemCuidaDosArquivos();
+  const a = { caminho: "/tmp/a.pdf", nome: "a.pdf", bytes: 10 }, b = { caminho: "/tmp/b.png", nome: "b.png", bytes: 0 };
+  // Só os bem formados, sem repetir o caminho; campo a mais não passa.
+  devolve = [a, { ...a, nome: "de novo" }, null, "x", { caminho: "", nome: "sem caminho", bytes: 1 }, { caminho: "/tmp/c", nome: "", bytes: 1 }, { caminho: "/tmp/d", nome: "d", bytes: -1 }, { caminho: "/tmp/e", nome: "e", bytes: Number.NaN }, { caminho: "/tmp/f", nome: "f", bytes: "10" }, { caminho: 7, nome: "g", bytes: 1 }, { ...b, extra: "não passa" }];
+  assert.deepEqual(cuida.daVez("c1"), [a, b]);
+  // Até o limite do app, mesmo que o recurso guarde mais.
+  devolve = Array.from({ length: 14 }, (_, i) => ({ caminho: `/tmp/${i}`, nome: `${i}`, bytes: 1 }));
+  assert.equal(cuida.daVez("c1").length, 10);
+  for (const torto of [null, undefined, "lista", 7, {}]) { devolve = torto; assert.deepEqual(cuida.daVez("c1"), [], JSON.stringify(torto)); }
+  // O recurso que lança: nada entra, a mensagem segue, e o motivo fica no registro.
+  assert.equal(cuida.chegaram("c1", [a], 0), false);
+  cuida.sairam("c1");
+  cuida.voltaram("c1", [a]);
+  assert.deepEqual(logs, ["[recurso anexos] arquivos.chegaram lançou: quebrei ao receber", "[recurso anexos] arquivos.sairam lançou: quebrei ao sair", "[recurso anexos] arquivos.voltaram lançou: quebrei ao voltar"]);
+  const outra = conversa();
+  outra.g.ligar(outra.app);
+  outra.g.doRecurso("anexos").cuidarDosArquivos({ chegaram() {}, daVez: () => { throw new Error("quebrei ao listar"); }, sairam() {}, voltaram() {} });
+  assert.deepEqual(outra.g.quemCuidaDosArquivos().daVez("c1"), [], "a mensagem sai sem arquivo");
+  assert.deepEqual(outra.logs, ["[recurso anexos] arquivos.daVez lançou: quebrei ao listar"]);
+});
+
+test("arquivos da mensagem: com mais de um inscrito vale o primeiro; desmontado, a caixa repinta e passa ao próximo", () => {
+  const { g, app, feito } = conversa();
+  g.ligar(app);
+  const quem = (nome) => ({ chegaram() {}, daVez: () => [{ caminho: `/tmp/${nome}`, nome, bytes: 1 }], sairam() {}, voltaram() {} });
+  g.doRecurso("aa").cuidarDosArquivos(quem("do-aa"));
+  g.doRecurso("bb").cuidarDosArquivos(quem("do-bb"));
+  assert.deepEqual(g.quemCuidaDosArquivos().daVez("c1").map((x) => x.nome), ["do-aa"]);
+  feito.length = 0;
+  g.soltar("aa");
+  assert.deepEqual(feito, ["repintou"], "quem cuidava saiu: a caixa repinta, e o clipe acompanha");
+  assert.deepEqual(g.quemCuidaDosArquivos().daVez("c1").map((x) => x.nome), ["do-bb"]);
+  g.soltar("bb");
+  assert.equal(g.quemCuidaDosArquivos(), null);
+});
+
+test("avisar: uma linha na conversa aberta; texto vazio, o que não é texto e conversa que não é desta janela não passam", () => {
+  const { g, app, feito } = conversa();
+  const c = g.doRecurso("anexos");
+  assert.equal(c.avisar("c1", "antes de a conversa se apresentar"), false);
+  g.ligar(app);
+  assert.equal(c.avisar("c1", "  a.mov tem mais de 30 MB e ficou de fora.  "), true);
+  assert.equal(c.avisar("c2", "conversa que não está aberta"), false);
+  for (const [conversa, texto] of [["c1", ""], ["c1", "   "], ["c1", 7], [7, "oi"], [undefined, "oi"], ["c1", null]]) assert.equal(c.avisar(conversa, texto), false);
+  assert.deepEqual(feito, ["aviso:c1:a.mov tem mais de 30 MB e ficou de fora.", "aviso:c2:conversa que não está aberta"]);
+});
+
+test("acima da caixa: os blocos ficam em ordem do id do recurso, monte quem montar primeiro", async () => {
+  assert.equal(lugarAcimaDaCaixa([], "fila"), 0);
+  // Os arquivos que esperam ficam acima da fila, como eram quando os dois moravam no app, nas duas ordens de montagem.
+  assert.equal(lugarAcimaDaCaixa(["fila"], "anexos"), 0);
+  assert.equal(lugarAcimaDaCaixa(["anexos"], "fila"), 1);
+  assert.equal(lugarAcimaDaCaixa(["anexos", "fila"], "baixar-midia"), 1);
+  assert.equal(lugarAcimaDaCaixa(["anexos", "fila"], "sugestoes"), 2);
+  // Montar de novo o mesmo (o bloco antigo já saiu) cai no mesmo lugar.
+  assert.equal(lugarAcimaDaCaixa(["fila"], "fila"), 1);
+  const fs = await import("node:fs");
+  const r = fs.readFileSync(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8");
+  assert.match(r, /acimaDaCaixaEl\.insertBefore\(div, blocos\[lugarAcimaDaCaixa\(blocos\.map\(\(b\) => b\.dataset\["recurso"\] \?\? ""\), recurso\)\] \?\? null\);/);
+  assert.doesNotMatch(r, /acimaDaCaixaEl\.append\(/, "o bloco não entra mais no fim, por ordem de chegada");
 });

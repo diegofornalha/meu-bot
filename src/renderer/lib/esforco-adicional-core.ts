@@ -5,7 +5,7 @@
  */
 import type { EsforcoEstado } from "../../shared/ipc";
 import { SLUG_ESFORCO } from "../../shared/esforco-claude.js";
-import type { VistaCartaoAnexos } from "./anexos-core.js";
+import type { VistaDoCartao } from "./cartao-adicional.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
 export const DESCRICAO_ESFORCO = "Veja e escolha quanto o Claude pensa antes de responder, do Baixo ao Máximo, em cada máquina.";
@@ -15,7 +15,7 @@ const ONDE = "O medidor fica ao lado do modelo, embaixo da caixa de escrever.";
  * O cartão "Esforço do Claude" da página Módulos (bloco Adicionais): ligado para quem o tem, ou a oferta. null = não
  * aparece: a conta não tem o adicional e ele não está à venda neste canal (como o do Acesso pela web).
  */
-export function cartaoEsforco(e: EsforcoEstado): VistaCartaoAnexos | null {
+export function cartaoEsforco(e: EsforcoEstado): VistaDoCartao | null {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_ESFORCO);
   if (e.liberado) return { selo: { texto: "Ligado", classe: "pill-on" }, linha: `${e.incluido ? "Incluído na sua conta de super admin." : "Assinado na sua conta."} ${ONDE}`, acoes: [], caminho };
   if (e.aVenda === null) return null;

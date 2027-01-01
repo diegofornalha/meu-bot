@@ -8,5 +8,10 @@
     "id": "fila",
     "repo": "https://github.com/meu-bot-modulos/meu-bot-fila",
     "commit": "df1487a52dcdfebb5dfca99d9776ad1b0e3aeb7d"
+  },
+  {
+    "id": "anexos",
+    "repo": "https://github.com/meu-bot-modulos/meu-bot-anexos",
+    "commit": "4a1177c20765acdcfae974c2e81bcba5035ec9fd"
   }
 ]

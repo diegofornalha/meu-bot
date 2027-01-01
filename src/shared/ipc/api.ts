@@ -10,7 +10,7 @@ import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
-import type { AnexoEscolhido, AdicionalEstado, AnexosEstado, EsforcoEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, PerguntaDoAgente, PerguntaResultado, PerguntasEstado, RespostaDaPergunta, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AdicionalEstado, EsforcoEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, PerguntaDoAgente, PerguntaResultado, PerguntasEstado, RespostaDaPergunta, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
 import type { PreviaClaudeCode, SessaoClaudeCode } from "./importar-claude";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
@@ -357,13 +357,7 @@ export interface MeuBotSharedApi {
 export interface MeuBotClientApi {
   /** `anexos`: caminhos deste computador (add-on meu-bot-anexos); com eles o texto pode ir vazio. */
   send(conversationId: string, text: string, anexos?: readonly string[]): Promise<void>;
-  /** O adicional de anexos: liberado e ligado (cartão em Módulos, clipe e arrastar), ou a oferta. */
-  anexosEstado(): Promise<AnexosEstado>;
-  /** Relê a conta (depois da compra no Marketplace) e devolve o estado do clipe. */
-  anexosConferir(): Promise<AnexosEstado>;
-  /** O seletor de arquivos do sistema; lista vazia = cancelou. */
-  /** "Assinar" do cartão em Módulos: o checkout do adicional de anexos no navegador. */
-  anexosAssinar(): Promise<ModuloAssinarResultado>;
+  /** O clipe: o seletor de arquivos do sistema, para anexar; lista vazia = cancelou. Recusa na máquina em que o adicional de anexos não roda. */
   anexosEscolher(): Promise<AnexoEscolhido[]>;
   /**
    * Um adicional com repositório (src/shared/adicionais.ts; hoje, a Fila de mensagens), pelo add-on: o direito, se o
