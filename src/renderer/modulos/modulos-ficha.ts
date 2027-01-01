@@ -15,15 +15,16 @@ export function situacao(m: Pick<ModuloVista, "estado" | "desatualizado" | "test
 }
 
 /**
- * Os botões de um módulo em "Meus módulos" (os importados pelo link ou pela pasta), embaixo do cartão dele. A regra é a
- * dos cartões de "Adicionais" (lib/cartao-adicional.ts): ligado tem Desligar, desligado tem Ligar, e os dois querem
- * dizer o módulo nesta máquina. Antes o cartão dizia "Ligado" e só oferecia Atualizar e Remover: para desligar era
- * preciso abrir a ficha, e quem queria só desligar acabava removendo. Atualizar e Remover seguem, depois do interruptor.
+ * Os botões de um módulo na lista, embaixo do cartão dele: no bloco de um produto (o Claude Code do Compartilhado, os
+ * do Vídeos) e em "Meus módulos" (os importados pelo link ou pela pasta). A regra é a dos cartões de "Adicionais"
+ * (lib/cartao-adicional.ts): ligado tem Desligar, desligado tem Ligar, e os dois querem dizer o módulo nesta máquina.
+ * Antes o cartão dizia "Ligado" e para desligar era preciso abrir a ficha. Atualizar e Remover são só do importado, e
+ * vêm depois do interruptor: o módulo de um produto quem traz e atualiza é o produto.
  */
-export type AcaoDoImportado = "desligar-modulo" | "ligar" | "atualizar" | "remover";
-export function acoesDoImportado(m: Pick<ModuloVista, "estado">): { acao: AcaoDoImportado; rotulo: string; principal: boolean }[] {
+export type AcaoDoItem = "desligar-modulo" | "ligar" | "atualizar" | "remover";
+export function acoesDoItem(m: Pick<ModuloVista, "estado">, importado: boolean): { acao: AcaoDoItem; rotulo: string; principal: boolean }[] {
   const interruptor = m.estado.ligado ? DESLIGAR_MODULO : ({ acao: "ligar", rotulo: "Ligar", principal: true } as const);
-  return [interruptor, { acao: "atualizar", rotulo: "Atualizar", principal: false }, { acao: "remover", rotulo: "Remover", principal: false }];
+  return importado ? [interruptor, { acao: "atualizar", rotulo: "Atualizar", principal: false }, { acao: "remover", rotulo: "Remover", principal: false }] : [interruptor];
 }
 
 /**
