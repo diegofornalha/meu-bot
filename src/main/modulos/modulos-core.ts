@@ -14,6 +14,12 @@ import type { Modulo, ModuloRepoRef, ModuloCredencial, ModuloEstado, ModuloFerra
 
 export const MODULOS_DIR = "$HOME/.local/share/meu-bot/modulos";
 export const MODULOS_CONF = "$HOME/.config/meu-bot/modulos";
+/**
+ * A versão do MBP (meu-bot-protocol, o contrato público de um módulo: github.com/meu-bot-modulos/meu-bot-protocol) que
+ * este app lê. O `modulos.json` pode dizer a dele no campo `mbp`; sem o campo vale 1. Módulo que pede outra é recusado
+ * com a frase: o app não adivinha um contrato que não conhece.
+ */
+export const MBP = 1;
 const ID_RE = /^[a-z][a-z0-9-]{1,40}$/;
 const VERSAO_RE = /^\d+\.\d+\.\d+$/;
 const PASTA_RE = /^[a-z0-9][a-z0-9._-]{0,60}$/;
@@ -99,11 +105,12 @@ function repoRef(m: Record<string, unknown>, onde: string): ModuloRepoRef {
  * `repos`: as entradas `repo` do agregador, que o modulos.ts resolve clonando cada repositório (o mesmo código do
  * importar pelo link). Um produto pode misturar entradas com `pasta` e com `repo`.
  */
-export function parseManifesto(raw: unknown): { produto: string; modulos: Modulo[]; repos: ModuloRepoRef[] } {
+export function parseManifesto(raw: unknown): { produto: string; modulos: Modulo[]; repos: ModuloRepoRef[]; mbp: number } {
   if (raw === null || typeof raw !== "object") throw new Error("modulos.json: não é um objeto");
   const o = raw as Record<string, unknown>;
   const produto = str(o.produto, 40);
   if (!/^meu-bot-[a-z0-9-]{1,30}$/.test(produto)) throw new Error("modulos.json: `produto` precisa ser meu-bot-<nome> (o add-on na licença)");
+  if (o.mbp !== undefined && o.mbp !== MBP) throw new Error(`modulos.json: este módulo pede o MBP ${JSON.stringify(o.mbp)} e este app conhece o MBP ${MBP}; atualize o app`);
   const modulos: Modulo[] = [];
   const repos: ModuloRepoRef[] = [];
   for (const [i, v] of lista(o.modulos).entries()) {
@@ -136,7 +143,7 @@ export function parseManifesto(raw: unknown): { produto: string; modulos: Modulo
       requer: requer(m.requer, id, onde), repo: null });
   }
   if (modulos.length === 0 && repos.length === 0) throw new Error("modulos.json: nenhum módulo");
-  return { produto, modulos, repos };
+  return { produto, modulos, repos, mbp: MBP };
 }
 
 /**

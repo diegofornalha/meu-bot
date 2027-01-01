@@ -74,11 +74,11 @@ export function buscarCommitArgs(pasta: string, commit: string): string[] {
 export const irAoCommitArgs = (pasta: string): string[] => ["-C", pasta, "checkout", "--quiet", "--detach", "FETCH_HEAD"];
 
 /** O modulos.json do repositório de um módulo: válido (`parseManifesto`) e com exatamente um módulo, sem `repo`. */
-export function moduloDoRepo(raw: unknown): { produto: string; modulo: Modulo } {
+export function moduloDoRepo(raw: unknown): { produto: string; modulo: Modulo; mbp: number } {
   const m = parseManifesto(raw);
   if (m.repos.length > 0) throw new Error("o modulos.json deste repositório aponta para outros repositórios: ele é um agregador, não um módulo");
   if (m.modulos.length !== 1) throw new Error(`o modulos.json deste repositório tem ${m.modulos.length} módulos; o repositório de um módulo traz um só`);
-  return { produto: m.produto, modulo: m.modulos[0]! };
+  return { produto: m.produto, modulo: m.modulos[0]!, mbp: m.mbp };
 }
 
 /**
@@ -177,7 +177,7 @@ export function montarPrevia(i: { url: string; commit: string; data: string | nu
   if (i.manifesto === null) return { ok: false, erro: "esse repositório não tem um modulos.json na raiz: não é um módulo do meu-bot" };
   let raw: unknown;
   try { raw = JSON.parse(i.manifesto); } catch (e) { return { ok: false, erro: `o modulos.json desse repositório não é um JSON válido (${e instanceof Error ? e.message : String(e)})` }; }
-  let lido: { produto: string; modulo: Modulo };
+  let lido: ReturnType<typeof moduloDoRepo>;
   try { lido = moduloDoRepo(raw); } catch (e) { return { ok: false, erro: e instanceof Error ? e.message : String(e) }; }
   const total = i.arquivos.length;
   const bytes = i.arquivos.reduce((s, a) => s + a.bytes, 0);
@@ -189,7 +189,7 @@ export function montarPrevia(i: { url: string; commit: string; data: string | nu
   const pasta = `${lido.modulo.pasta}/`;
   if (!i.arquivos.some((a) => a.caminho === `${pasta}${lido.modulo.instalar}`)) return { ok: false, erro: `o repositório não traz ${pasta}${lido.modulo.instalar}, o instalador do módulo` };
   const arquivos = i.arquivos.map((a) => a.caminho).sort().slice(0, 200).map((c) => c.slice(0, 200));
-  const previa: ModuloPrevia = { url: i.url, repositorio: rotuloDaOrigem(i.url), commit: i.commit, data: i.data, produto: lido.produto, modulo: { ...lido.modulo, repo: { url: i.url, commit: i.commit } }, arquivos, total, bytes, atual: null, substitui: null, recusa: null };
+  const previa: ModuloPrevia = { url: i.url, repositorio: rotuloDaOrigem(i.url), commit: i.commit, data: i.data, produto: lido.produto, mbp: lido.mbp, modulo: { ...lido.modulo, repo: { url: i.url, commit: i.commit } }, arquivos, total, bytes, atual: null, substitui: null, recusa: null };
   return { ok: true, previa };
 }
 
