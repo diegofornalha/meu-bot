@@ -49,7 +49,10 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
   em todos os estados e recusa a vista nova que não entrar na tabela dele. Duas exceções, escritas no teste: o
   módulo que esta janela só sabe que existe, sem a ficha (importado de outro computador, `ligado-sem-ficha`), mostra
   o selo sem botão do módulo, porque daqui não dá para agir nele; e o Controle externo (MCP) e o Mais contas do
-  Claude ainda não têm módulo, e ficam de fora até ganharem o deles.
+  Claude ainda não têm módulo, e ficam de fora até ganharem o deles. **Os itens de "Meus módulos" seguem a mesma
+  regra** (pedido do dono em 1 jan 2027: "o que tem botão de ligado precisa ter botão de desligado"): embaixo do
+  cartão do módulo importado vêm Desligar ou Ligar, e depois Atualizar e Remover (`acoesDoImportado`). O Ligar dali
+  liga direto só quando a ficha deixaria (`ligaDireto`); faltando uma credencial, ele abre a ficha, que diz o que falta.
 - **Instalar usa o git deste computador**: a prévia de Meus módulos baixa o repositório do GitHub com o git de quem
   está no app (`src/main/modulos/modulos-repos.ts`) e leva o módulo à máquina. Sem o git (no Windows, o Git for
   Windows; no Mac, as ferramentas de linha de comando) ou sem rede até o GitHub, a prévia diz o que faltou, e o

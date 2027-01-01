@@ -3,6 +3,7 @@
  * primeiros passos está feito. Sem DOM.
  */
 import type { ModuloPasso, ModuloVista } from "../../shared/ipc";
+import { DESLIGAR_MODULO } from "../lib/cartao-adicional.js";
 
 /** O selo do cabeçalho e do cartão: desligado; ligado (com atualização ou não); e o último teste, quando houver. */
 export function situacao(m: Pick<ModuloVista, "estado" | "desatualizado" | "teste" | "testar" | "versao">): { texto: string; classe: "" | "pill-on" | "pill-off" } {
@@ -11,6 +12,26 @@ export function situacao(m: Pick<ModuloVista, "estado" | "desatualizado" | "test
   if (m.testar === null) return { texto: "Ligado", classe: "pill-on" };
   if (m.teste === null) return { texto: "Ligado · não testado", classe: "" };
   return m.teste.ok ? { texto: "Conectado", classe: "pill-on" } : { texto: "Falhou no teste", classe: "pill-off" };
+}
+
+/**
+ * Os botões de um módulo em "Meus módulos" (os importados pelo link ou pela pasta), embaixo do cartão dele. A regra é a
+ * dos cartões de "Adicionais" (lib/cartao-adicional.ts): ligado tem Desligar, desligado tem Ligar, e os dois querem
+ * dizer o módulo nesta máquina. Antes o cartão dizia "Ligado" e só oferecia Atualizar e Remover: para desligar era
+ * preciso abrir a ficha, e quem queria só desligar acabava removendo. Atualizar e Remover seguem, depois do interruptor.
+ */
+export type AcaoDoImportado = "desligar-modulo" | "ligar" | "atualizar" | "remover";
+export function acoesDoImportado(m: Pick<ModuloVista, "estado">): { acao: AcaoDoImportado; rotulo: string; principal: boolean }[] {
+  const interruptor = m.estado.ligado ? DESLIGAR_MODULO : ({ acao: "ligar", rotulo: "Ligar", principal: true } as const);
+  return [interruptor, { acao: "atualizar", rotulo: "Atualizar", principal: false }, { acao: "remover", rotulo: "Remover", principal: false }];
+}
+
+/**
+ * O "Ligar" de fora da ficha liga direto? Só quando a ficha deixaria (as mesmas travas do botão dela): senão ele abre
+ * a ficha, que diz o que falta (uma credencial, o motor do WhatsApp, a ponte deste computador).
+ */
+export function ligaDireto(m: Pick<ModuloVista, "estado" | "credenciais" | "indisponivel">, l: { liberado: boolean; erroMaquina: string | null }, gatewayOk: boolean): boolean {
+  return l.liberado && l.erroMaquina === null && gatewayOk && m.indisponivel === null && m.credenciais.every((c) => m.estado.preenchidas.includes(c.chave));
 }
 
 /** "agora há pouco", "há 5 min", "há 3 h", "há 2 dias". */

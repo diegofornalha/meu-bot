@@ -17,6 +17,7 @@ const { cartaoCobrinha } = await import("../../dist/renderer/modulos/modulos-cob
 const { vistaDoAdicional, comConfigurar } = await import("../../dist/renderer/recursos/adicional-core.js");
 const { cartaoControleExterno } = await import("../../dist/renderer/lib/controle-externo-core.js");
 const { cartaoMaisContas } = await import("../../dist/renderer/lib/contas-claude-adicional-core.js");
+const { acoesDoImportado, ligaDireto, situacao } = await import("../../dist/renderer/modulos/modulos-ficha.js");
 
 /* ---------- os estados do módulo na máquina da janela (shared/modulos-listagem.ts › NaJanela) ---------- */
 const ficha = (patch) => ({ id: "x", versao: "1.0.0", estado: { ligado: true }, desatualizado: false, testar: null, teste: null, ...patch });
@@ -181,9 +182,39 @@ test("a página desliga pelo cartão pelo mesmo caminho da ficha, com a confirma
   assert.match(caminho, /acao\(id, \(\) => deps\.api\.modulosDesligar\(id\)\)/);
   // Os dois lugares que desenham cartões com módulo pedem a confirmação no clique e só então desligam.
   const cliques = pagina.split("\n").filter((l) => l.includes('x.acao === "desligar-modulo"'));
-  assert.equal(cliques.length, 2, "o cartão dos adicionais e o da cobrinha");
-  for (const l of cliques) assert.match(l, /deps\.armConfirm\(b, "Confirmar desligar\?", \(\) => \{ desligarPeloCartao\(/);
+  assert.equal(cliques.length, 3, "o cartão dos adicionais, o da cobrinha e o item de Meus módulos");
+  for (const l of cliques) assert.match(l, /deps\.armConfirm\([bd], "Confirmar desligar\?", \(\) => \{ desligarPeloCartao\(/);
   assert.equal(pagina.split('saindo ? "Desligando na máquina…"').length - 1, 2);
+  assert.equal(pagina.split('if (saindo) item.append(el("span", "hint", "Desligando na máquina…"))').length - 1, 1);
+});
+
+test("Meus módulos: o módulo importado segue a mesma regra, com Atualizar e Remover depois do interruptor", () => {
+  for (const [nome, m] of [...LIGADOS, DESLIGADO]) {
+    const acoes = acoesDoImportado(m), selo = situacao(m).texto;
+    assert.deepEqual(acoes.slice(1).map((x) => x.rotulo), ["Atualizar", "Remover"], nome);
+    if (m.estado.ligado) { assert.deepEqual(acoes[0], DESLIGAR_MODULO, `${nome}: selo ${selo} sem Desligar`); assert.notEqual(selo, "Desligado"); }
+    else { assert.deepEqual(acoes[0], { acao: "ligar", rotulo: "Ligar", principal: true }, nome); assert.equal(selo, "Desligado"); }
+    assert.equal(acoes.filter((x) => x.rotulo === "Desligar" || x.rotulo === "Ligar").length, 1, `${nome}: um interruptor só`);
+  }
+  // A página desenha os botões a partir desta lista: um botão escrito à mão ao lado dela fugiria da regra.
+  const pagina = readFileSync(path.join(raiz, "src/renderer/modulos/modulos-page.ts"), "utf8");
+  const bloco = pagina.slice(pagina.indexOf("function blocoMeus("), pagina.indexOf("/* ---------- peças ---------- */"));
+  assert.match(bloco, /for \(const x of acoesDoImportado\(m\)\)/);
+  assert.equal(bloco.includes('btn("Atualizar"') || bloco.includes('btn("Remover"') || bloco.includes('btn("Desligar"') || bloco.includes('btn("Ligar"'), false, "botão do item escrito fora de acoesDoImportado");
+});
+
+test("Meus módulos: o Ligar liga direto só quando a ficha deixaria; senão abre a ficha, que diz o que falta", () => {
+  const m = { estado: { ligado: false, preenchidas: ["CHAVE"] }, credenciais: [{ chave: "CHAVE", rotulo: "Chave" }], indisponivel: null };
+  const l = { liberado: true, erroMaquina: null };
+  assert.equal(ligaDireto(m, l, true), true);
+  assert.equal(ligaDireto({ ...m, estado: { ligado: false, preenchidas: [] } }, l, true), false, "falta a credencial");
+  assert.equal(ligaDireto(m, l, false), false, "o motor do WhatsApp não é o do módulo");
+  assert.equal(ligaDireto({ ...m, indisponivel: "precisa da ponte" }, l, true), false);
+  assert.equal(ligaDireto(m, { liberado: false, erroMaquina: null }, true), false, "a licença não libera o produto");
+  assert.equal(ligaDireto(m, { liberado: true, erroMaquina: "sem resposta" }, true), false);
+  // As travas são as do botão Ligar da ficha: se ela ganhar outra, esta função tem de ganhar também.
+  const pagina = readFileSync(path.join(raiz, "src/renderer/modulos/modulos-page.ts"), "utf8");
+  assert.ok(pagina.includes('!l.liberado || l.erroMaquina !== null || !gwOk || faltam.length > 0 || m.indisponivel !== null));'), "o Ligar da ficha mudou de travas: acerte ligaDireto (modulos-ficha.ts)");
 });
 
 test("toda vista de cartão do app está nesta tabela", () => {

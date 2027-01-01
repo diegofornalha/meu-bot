@@ -20,7 +20,7 @@ import { carregando } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { moduloReferenceText } from "../lib/reference.js";
-import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
+import { acoesDoImportado, ligaDireto, passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
 import { COBRINHA, cartaoCobrinha, chaveDaTelaVazia, chaveDosVistosNaTelaVazia, guardarTelaVazia, lerTelaVazia, telaVaziaEhPadrao, telaVaziaPadrao, telaVaziaVale } from "./modulos-cobrinha.js";
 import type { VistaDoCartao } from "../lib/cartao-adicional.js";
@@ -304,6 +304,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
   /** O módulo que um cartão está desligando agora (o cartão diz "Desligando na máquina…"); null = nenhum. */
   let desligando: string | null = null;
+  /** O que não deu ao desligar um módulo de "Meus módulos" pelo botão do item; some quando se tenta de novo. */
+  const erroDoImportado = new Map<string, string>();
   /**
    * O "Desligar" de um cartão da lista, depois da confirmação no botão (o armConfirm mora no clique de cada cartão,
    * como o da ficha): o mesmo caminho do Desligar da ficha, o `desinstalar.sh` na máquina da janela, sem sair da
@@ -665,14 +667,26 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       item.append(cartaoDaLista(m));
       if (m.origem !== null) item.append(el("span", "hint modulo-meu-origem", `${m.origem.repositorio} · commit ${m.origem.commit.slice(0, 7)}`));
       const acoes = el("div", "admin-actions");
+      // Desligar leva segundos (roda o desinstalador na máquina da janela): até voltar, o item diz isso.
+      const saindo = desligando === m.id;
+      if (saindo) item.append(el("span", "hint", "Desligando na máquina…"));
       if (imp.removendo === m.id) {
         acoes.append(btn(ocupado === m.id ? "Removendo…" : "Remover mesmo", "btn-bad", () => { void removerImportado(m); }), btn("Manter", "btn-ghost", () => { imp.removendo = null; render(); }));
       } else {
-        const up = btn("Atualizar", "btn-ghost", () => { if (m.origem !== null) void pedirPrevia(m.origem.url); }, m.origem === null || imp.lendo);
-        up.title = "Baixa o repositório de novo e mostra o commit novo antes de trocar";
-        acoes.append(up, btn("Remover", "btn-ghost", () => { imp.removendo = m.id; render(); }, l.erroMaquina !== null));
+        // Os botões são os da regra dos cartões (acoesDoImportado): ligado tem Desligar, desligado tem Ligar.
+        const gwOk = m.gateways.length === 0 || (l.gateway !== null && m.gateways.includes(l.gateway));
+        const naoDeu = (linha: string | null): void => { if (linha === null) erroDoImportado.delete(m.id); else erroDoImportado.set(m.id, `Não deu para desligar: ${linha}`); };
+        for (const x of acoesDoImportado(m)) {
+          if (x.acao === "desligar-modulo") { const d: HTMLButtonElement = btn(x.rotulo, "btn-ghost", () => { deps.armConfirm(d, "Confirmar desligar?", () => { desligarPeloCartao(m.id, naoDeu); }); }, l.erroMaquina !== null || saindo); d.title = "Desliga o módulo nesta máquina; ele continua em Meus módulos, e Ligar o traz de volta"; acoes.append(d); }
+          // Ligar daqui só quando a ficha deixaria: faltando uma credencial ou o motor dela, o clique abre a ficha, que diz o que falta.
+          else if (x.acao === "ligar") acoes.append(btn(x.rotulo, "btn-primary", () => { erroDoImportado.delete(m.id); abrirFicha(m.id, ligaDireto(m, l, gwOk)); }, l.erroMaquina !== null || saindo));
+          else if (x.acao === "atualizar") { const up = btn(x.rotulo, "btn-ghost", () => { if (m.origem !== null) void pedirPrevia(m.origem.url); }, m.origem === null || imp.lendo || saindo); up.title = "Baixa o repositório de novo e mostra o commit novo antes de trocar"; acoes.append(up); }
+          else acoes.append(btn(x.rotulo, "btn-ghost", () => { imp.removendo = m.id; render(); }, l.erroMaquina !== null || saindo));
+        }
       }
       item.append(acoes);
+      const falha = erroDoImportado.get(m.id);
+      if (falha !== undefined) item.append(el("p", "hint bad-hint", falha));
       grade.append(item);
     }
     box.append(grade);
