@@ -175,7 +175,7 @@ export async function permitirAcessoWeb(win: BrowserWindow): Promise<AcessoWebEs
     const r = await dialog.showMessageBox(win, {
       type: "warning", buttons: ["Permitir acesso pela web", "Cancelar"], defaultId: 1, cancelId: 1, noLink: true,
       message: "Permitir acesso pela web?",
-      detail: "Com ele ligado, um celular ou outro navegador com a sua conta, aprovado por você neste computador, lê e apaga as conversas e dá ordens ao agente.\n\nFica ligado até você desligar em Módulos › Acesso pela web, ou escrevendo \"desligar acesso remoto\" na conversa.",
+      detail: "Com ele ligado, um celular ou outro navegador com a sua conta, aprovado por você neste computador, lê e apaga as conversas e dá ordens ao agente.\n\nFica permitido até você bloquear em Módulos › Acesso pela web, ou escrevendo \"bloquear acesso remoto\" na conversa.",
     });
     return r.response === 0 ? await mudarAcessoWeb(true) : await estadoDoAcessoWeb();
   } finally { confirmando = false; }

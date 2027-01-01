@@ -288,7 +288,7 @@ test("o cartão, com o direito: Falta instalar, Ligado, Desligado e o que a máq
   assert.deepEqual(vista(comDireito(), modulo()), {
     selo: { texto: "Ligado", classe: "pill-on" },
     linha: "Assinada na sua conta. Nesta máquina, o que você manda enquanto o agente responde entra na fila acima da caixa.",
-    acoes: [{ acao: "abrir", rotulo: "Abrir o módulo", principal: false }],
+    acoes: [{ acao: "desligar-modulo", rotulo: "Desligar", principal: false }, { acao: "abrir", rotulo: "Abrir o módulo", principal: false }],
     caminho,
   });
   assert.deepEqual(vista(comDireito(), modulo({ estado: { ligado: false } })), {

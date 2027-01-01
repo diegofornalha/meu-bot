@@ -7,7 +7,7 @@
 import type { PerguntasEstado } from "../../shared/ipc";
 import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
 import { SLUG_SUGESTOES } from "../../shared/perguntas.js";
-import type { VistaDoCartao } from "../lib/cartao-adicional.js";
+import { DESLIGAR_MODULO, type VistaDoCartao } from "../lib/cartao-adicional.js";
 import { situacao } from "./modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "./modulos-oferta-core.js";
 
@@ -34,7 +34,7 @@ export function cartaoSugestoes(e: PerguntasEstado, naMaquina: ModuloDasSugestoe
     // Sem a lista da máquina, o cartão diz que não sabe: só o backend dela sabe se o módulo está ligado.
     if (naMaquina === "lendo" || naMaquina === "sem-resposta") return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
     return naMaquina.estado.ligado
-      ? { selo: situacao(naMaquina), linha: `${origem} ${ONDE}`, acoes: [abrir], caminho }
+      ? { selo: situacao(naMaquina), linha: `${origem} ${ONDE}`, acoes: [DESLIGAR_MODULO, abrir], caminho }
       : { selo: situacao(naMaquina), linha: `${origem} Ligue o módulo para o agente perguntar com opções nesta máquina.`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }, abrir], caminho };
   }
   if (e.aVenda === null) return null;

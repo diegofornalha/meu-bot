@@ -40,9 +40,9 @@ test("com o adicional: instalar, ligar e personalizar, conforme o módulo nesta 
   const fora = tem({}, "fora");
   assert.equal(fora.selo.texto, "Falta instalar"); assert.deepEqual(acoes(fora), [["instalar", "Instalar", true]]); assert.match(fora.linha, /o módulo já sai ligado, e Configurações › Aparência ganha a seção do tema/);
   const desligado = tem({}, modulo({ estado: { ligado: false } }));
-  assert.equal(desligado.selo.texto, "Desligado"); assert.deepEqual(acoes(desligado), [["ligar", "Ligar", true], ["abrir", "Abrir", false]]);
+  assert.equal(desligado.selo.texto, "Desligado"); assert.deepEqual(acoes(desligado), [["ligar", "Ligar", true], ["abrir", "Abrir o módulo", false]]);
   const ligado = tem({ ligado: true }, modulo());
-  assert.equal(ligado.selo.texto, "Ligado · não testado"); assert.deepEqual(acoes(ligado), [["configurar", "Personalizar", true], ["abrir", "Abrir", false]]); assert.match(ligado.linha, /Peça na conversa/);
+  assert.equal(ligado.selo.texto, "Ligado · não testado"); assert.deepEqual(acoes(ligado), [["configurar", "Personalizar", true], ["desligar-modulo", "Desligar", false], ["abrir", "Abrir o módulo", false]]); assert.match(ligado.linha, /Peça na conversa/);
   assert.deepEqual(tem({ ligado: true }, modulo({ teste: { ok: false } })).selo, { texto: "Falhou no teste", classe: "pill-off" }, "o selo é o da ficha do módulo");
   for (const [o, frase] of [[{ incluido: true }, /^Incluído na sua conta de super admin\./], [{ pelaMaquina: true }, /^Liberado pela licença desta máquina\./], [{}, /^Assinado na sua conta\./]]) assert.match(tem(o, "fora").linha, frase);
 });

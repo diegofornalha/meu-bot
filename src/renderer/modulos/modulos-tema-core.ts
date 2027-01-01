@@ -8,7 +8,7 @@
 import type { TemaEstado } from "../../shared/ipc";
 import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
 import { SLUG_TEMA } from "../../shared/tema.js";
-import type { VistaDoCartao } from "../lib/cartao-adicional.js";
+import { DESLIGAR_MODULO, type VistaDoCartao } from "../lib/cartao-adicional.js";
 import { situacao } from "./modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "./modulos-oferta-core.js";
 
@@ -23,7 +23,7 @@ export function cartaoTema(e: TemaEstado, naMaquina: ModuloDoTema): VistaDoCarta
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_TEMA);
   if (e.liberado) {
     const origem = e.incluido ? "Incluído na sua conta de super admin." : e.pelaMaquina ? "Liberado pela licença desta máquina." : "Assinado na sua conta.";
-    const personalizar = { acao: "configurar", rotulo: "Personalizar", principal: true } as const, abrir = { acao: "abrir", rotulo: "Abrir", principal: false } as const;
+    const personalizar = { acao: "configurar", rotulo: "Personalizar", principal: true } as const, abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
     if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} Instale nesta máquina: o módulo já sai ligado, e Configurações › Aparência ganha a seção do tema.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
     // Na máquina e sem ficha neste computador: vale o que ela disse. Não há o que abrir nem como ligar daqui.
     if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} ${DESLIGADO_SEM_FICHA}`, acoes: [], caminho };
@@ -33,7 +33,7 @@ export function cartaoTema(e: TemaEstado, naMaquina: ModuloDoTema): VistaDoCarta
       return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
     }
     return naMaquina.estado.ligado
-      ? { selo: situacao(naMaquina), linha: `${origem} ${ONDE}`, acoes: [personalizar, abrir], caminho }
+      ? { selo: situacao(naMaquina), linha: `${origem} ${ONDE}`, acoes: [personalizar, DESLIGAR_MODULO, abrir], caminho }
       : { selo: situacao(naMaquina), linha: `${origem} Ligue o módulo para pedir na conversa e ajustar em Configurações › Aparência.`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }, abrir], caminho };
   }
   if (e.aVenda === null) return null;
