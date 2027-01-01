@@ -8,7 +8,7 @@
  */
 import type { RegraDoAdicional } from "../../shared/adicionais.js";
 import type { AdicionalDoRecurso, AdicionalEstado } from "../../shared/ipc";
-import type { VistaDoCartao } from "../lib/cartao-adicional.js";
+import { DESLIGAR_MODULO, type VistaDoCartao } from "../lib/cartao-adicional.js";
 import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
 import { situacao } from "../modulos/modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
@@ -41,7 +41,7 @@ export function vistaDoAdicional(e: AdicionalEstado, naMaquina: ModuloDoAdiciona
       return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
     }
     return naMaquina.estado.ligado
-      ? { selo: situacao(naMaquina), linha: `${origem} ${a.ligado}`, acoes: [abrir], caminho }
+      ? { selo: situacao(naMaquina), linha: `${origem} ${a.ligado}`, acoes: [DESLIGAR_MODULO, abrir], caminho }
       : { selo: situacao(naMaquina), linha: `${origem} ${a.desligado}`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }, abrir], caminho };
   }
   if (e.aVenda === null) return null;

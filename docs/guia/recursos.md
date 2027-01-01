@@ -38,7 +38,18 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
 - **O cartão dele fica no bloco "Adicionais" da página Módulos**, não em Configurações › Recursos (onde ele nem
   aparece), com os estados do cartão do Tema: sem o direito, a oferta (Assinar e a espera do pagamento); com o direito
   e sem o módulo na máquina, "Falta instalar" e **Instalar**, que abre a prévia de Meus módulos com o repositório dele;
-  instalado e ligado, o selo do módulo e "Abrir o módulo"; desligado, **Ligar**.
+  instalado e ligado, o selo do módulo, **Desligar** e "Abrir o módulo"; desligado, **Ligar**.
+- **A regra dos botões é uma só, para todo cartão de "Adicionais"** (decisão do dono em 31 dez 2026, depois de tentar
+  desligar e achar um jeito em cada cartão): o módulo **ligado** nesta máquina tem **Desligar**; **desligado** tem
+  **Ligar**; **fora da máquina** tem **Instalar**. "Desligar", "Ligar" e "Instalar" querem dizer sempre o módulo, e
+  o Desligar é o mesmo da ficha: pede "Confirmar desligar?" no próprio botão, mostra "Desligando na máquina…" e vale
+  só para a máquina da janela. O botão é um só (`DESLIGAR_MODULO`, `src/renderer/lib/cartao-adicional.ts`), e o que
+  um recurso liga e desliga por conta própria leva outro nome: no Acesso pela web, "Permitir acesso pela web" e
+  "Bloquear acesso pela web". Quem cobra é `scripts/tests/cartao-regra-unica.test.mjs`, que percorre todas as vistas
+  em todos os estados e recusa a vista nova que não entrar na tabela dele. Duas exceções, escritas no teste: o
+  módulo que esta janela só sabe que existe, sem a ficha (importado de outro computador, `ligado-sem-ficha`), mostra
+  o selo sem botão do módulo, porque daqui não dá para agir nele; e o Controle externo (MCP) e o Mais contas do
+  Claude ainda não têm módulo, e ficam de fora até ganharem o deles.
 - **Instalar usa o git deste computador**: a prévia de Meus módulos baixa o repositório do GitHub com o git de quem
   está no app (`src/main/modulos/modulos-repos.ts`) e leva o módulo à máquina. Sem o git (no Windows, o Git for
   Windows; no Mac, as ferramentas de linha de comando) ou sem rede até o GitHub, a prévia diz o que faltou, e o

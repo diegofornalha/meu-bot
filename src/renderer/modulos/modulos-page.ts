@@ -302,6 +302,17 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     ocupado = null;
     await ler();
   }
+  /** O módulo que um cartão está desligando agora (o cartão diz "Desligando na máquina…"); null = nenhum. */
+  let desligando: string | null = null;
+  /**
+   * O "Desligar" de um cartão da lista, depois da confirmação no botão (o armConfirm mora no clique de cada cartão,
+   * como o da ficha): o mesmo caminho do Desligar da ficha, o `desinstalar.sh` na máquina da janela, sem sair da
+   * lista. `falhou` recebe a última linha quando não deu, e null ao começar.
+   */
+  function desligarPeloCartao(id: string, falhou: (linha: string | null) => void): void {
+    desligando = id; falhou(null);
+    void acao(id, () => deps.api.modulosDesligar(id)).finally(() => { desligando = null; const l = logs.get(id); if (l?.ruim === true) falhou(l.linhas.at(-1) ?? "Não deu para desligar o módulo."); render(); });
+  }
   async function testar(m: ModuloVista): Promise<void> {
     await acao(m.id, async () => { const t = await deps.api.modulosTestar(m.id); return { ok: t.ok, log: [t.ok ? `✓ conexão ok · ${t.ferramentas.length} ferramenta(s)` : `✗ ${t.erro ?? "o teste falhou"}`] }; });
   }
@@ -687,28 +698,33 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
 
   /*
    * ---------- o módulo "Jogo da cobrinha" (Módulos gratuitos): o cartão instala o módulo dele ----------
-   * Como os agentes de IA do mesmo bloco, instalar passa pela prévia de "Meus módulos"; ligar e desligar são na ficha,
-   * e remover, em Meus módulos. O Inspector, que tinha um cartão ao lado do Controle externo, não tem mais: entra só
+   * Como os agentes de IA do mesmo bloco, instalar passa pela prévia de "Meus módulos"; ligar abre a ficha, desligar
+   * roda daqui (como em todo cartão, desligarPeloCartao), e remover é em Meus módulos. O Inspector, que tinha um cartão ao lado do Controle externo, não tem mais: entra só
    * pelo link (shared/modulos-do-app.ts › REPO_INSPECTOR).
    */
+  /** O que o Desligar do cartão da cobrinha disse quando não deu; null = nada a dizer. */
+  let erroDaCobrinha: string | null = null;
   function cartaoDaCobrinha(cb: NonNullable<ModulosPageDeps["cobrinha"]>): HTMLElement {
     const v = cartaoCobrinha(moduloNaMaquina(MODULO_COBRINHA), cb.ligada(), daTelaVazia()?.rotulo ?? null);
     const c = el("div", "modulo-cartao modulo-cartao-fixo modulo-cartao-cobrinha");
     const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", "J"), el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
-    c.append(topo, el("strong", "", COBRINHA.rotulo), el("span", "hint", COBRINHA.categoria), el("p", "hint modulo-cartao-desc", COBRINHA.descricao), el("span", "", v.linha));
+    const saindo = desligando === MODULO_COBRINHA;
+    c.append(topo, el("strong", "", COBRINHA.rotulo), el("span", "hint", COBRINHA.categoria), el("p", "hint modulo-cartao-desc", COBRINHA.descricao), el("span", "", saindo ? "Desligando na máquina…" : v.linha));
     const a = el("div", "admin-actions");
     for (const x of v.acoes) {
-      const b = btn(x.rotulo, x.principal ? "btn-primary" : "btn-ghost", () => {
+      const b: HTMLButtonElement = btn(x.rotulo, x.principal ? "btn-primary" : "btn-ghost", () => {
         if (x.acao === "instalar") instalarDe(REPO_COBRINHA);
         else if (x.acao === "usar") { escolherTelaVazia(null); render(); }
+        else if (x.acao === "desligar-modulo") deps.armConfirm(b, "Confirmar desligar?", () => { desligarPeloCartao(MODULO_COBRINHA, (linha) => { erroDaCobrinha = linha === null ? null : `Não deu para desligar: ${linha}`; }); });
         else abrirFicha(MODULO_COBRINHA, x.acao === "ligar");
-      }, x.acao === "instalar" && imp.lendo);
+      }, (x.acao === "instalar" && imp.lendo) || saindo);
       b.setAttribute("aria-label", `${x.rotulo}: ${COBRINHA.rotulo}`);
       a.append(b);
     }
     const tutorial = cb.tutorial;
     if (tutorial !== null) a.append(btn("Como funciona", "btn-ghost", tutorial));
     c.append(a);
+    if (erroDaCobrinha !== null) c.append(el("p", "hint bad-hint", erroDaCobrinha));
     return c;
   }
 
@@ -740,7 +756,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const addon = regra.addon;
     const extra = dep.configurar(addon);
     // A vista só é pedida com o cartão à mostra (adicionalAparece), quando ela não é null. Ligar e desligar são do
-    // módulo, na ficha dele: o `mudar` do cartão não tem o que fazer.
+    // módulo (o Ligar abre a ficha dele já ligando; o Desligar roda daqui, desligarPeloCartao): o `mudar` do cartão
+    // não tem o que fazer.
     const ad = novoAdicional(info.rotulo, ehIcone(a.icone) ? a.icone : "blocks", `modulo-cartao-${info.id}`, info.descricao, (e) => { const naMaquina = moduloNaMaquina(regra.modulo); return comConfigurar(vistaDoAdicional(e, naMaquina, a, regra)!, e, naMaquina, extra?.rotulo ?? null); },
       { estado: () => dep.estado(addon), assinar: () => dep.assinar(addon), conferir: () => dep.conferir(addon), mudar: () => Promise.resolve() }, extra === null ? null : () => { extra.abrir(); }, a.area);
     ad.modulo = { id: regra.modulo, repo: regra.repo };
@@ -792,6 +809,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (ms === null) { ad.espera = { fase: "esgotada" }; render(); return; }
     ad.timer = setTimeout(() => { ad.timer = null; void adConferir(ad, true).then((ok) => { if (!ok) adAgendar(ad); }); }, ms);
   }
+  /** O módulo de repositório de um cartão de adicional; null = o adicional ainda não tem módulo (Controle externo, Mais contas). */
+  const moduloDoCartao = (ad: Adicional): string | null => (ad === tx ? MODULO_TEMA : ad === gx ? MODULO_SUGESTOES : ad === wx ? MODULO_ACESSO_WEB : ad.modulo?.id ?? null);
   async function adAcao(ad: Adicional, acao: string, caminho: string, b: HTMLButtonElement): Promise<void> {
     if (acao === "marketplace") { abrirMarketplaceEm(b, caminho); return; }
     if (acao === "conferir") { await adConferir(ad, false); return; }
@@ -835,9 +854,15 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       a.append(btn("Voltar à oferta", "btn-ghost", () => { pararAd(ad); ad.espera = null; render(); }));
       c.append(a);
     } else {
-      c.append(el("span", "", v.linha));
+      // Desligar leva segundos (roda o desinstalador na máquina da janela): até voltar, o cartão diz isso e não aceita outro clique.
+      const saindo = desligando !== null && desligando === moduloDoCartao(ad);
+      c.append(el("span", "", saindo ? "Desligando na máquina…" : v.linha));
       const a = el("div", "admin-actions");
-      for (const x of v.acoes) { const b: HTMLButtonElement = btn(x.rotulo, x.principal ? "btn-primary" : "btn-ghost", () => { void adAcao(ad, x.acao, v.caminho, b); }, ad.ocupado); a.append(b); }
+      const id = moduloDoCartao(ad), naoDeu = (linha: string | null): void => { ad.erro = linha === null ? null : `Não deu para desligar: ${linha}`; };
+      for (const x of v.acoes) {
+        const b: HTMLButtonElement = btn(x.rotulo, x.principal ? "btn-primary" : "btn-ghost", () => { if (x.acao === "desligar-modulo") { if (id !== null) deps.armConfirm(b, "Confirmar desligar?", () => { desligarPeloCartao(id, naoDeu); }); } else void adAcao(ad, x.acao, v.caminho, b); }, ad.ocupado || saindo);
+        a.append(b);
+      }
       c.append(a);
     }
     if (ad === wx) { const d = deps.acessoWeb?.detalhes() ?? null; if (d !== null) c.append(d); }

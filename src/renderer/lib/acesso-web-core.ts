@@ -4,7 +4,7 @@
  */
 import type { AcessoWebEstado, AoEncerrar } from "../../shared/ipc";
 import { SLUG_ACESSO_WEB } from "../../shared/acesso-web.js";
-import type { VistaDoCartao } from "./cartao-adicional.js";
+import { DESLIGAR_MODULO, type VistaDoCartao } from "./cartao-adicional.js";
 import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
 import { situacao } from "../modulos/modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
@@ -18,19 +18,24 @@ export type ModuloDoAcessoWeb = NaJanela<Parameters<typeof situacao>[0]>;
  * O cartão. null = não aparece: a conta não tem o adicional e ele não está à venda neste canal. Como o Tema pelo chat,
  * o adicional é também um módulo com repositório próprio (shared/modulos-do-app.ts): assinado, falta instalar o módulo
  * na máquina, e só com ele instalado aparece o "Permitir acesso pela web". Instalar não liga o acesso: permitir é um
- * passo à parte, com a confirmação do sistema. O acesso que já estava ligado antes de o módulo existir continua, com o Desligar.
+ * passo à parte, com a confirmação do sistema.
+ *
+ * O selo e o "Desligar" são do módulo desta máquina, como em todo cartão (lib/cartao-adicional.ts › DESLIGAR_MODULO);
+ * o acesso tem o par dele, "Permitir acesso pela web" e "Bloquear acesso pela web". O acesso é do app inteiro: com o
+ * módulo ligado em outra máquina deste app ele segue permitido, e o selo daqui diz só isso ("Acesso permitido").
  */
 export function cartaoAcessoWeb(e: AcessoWebEstado, naMaquina: ModuloDoAcessoWeb): VistaDoCartao | null {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_ACESSO_WEB);
   if (e.liberado) {
     const origem = e.incluido ? "Incluído na sua conta de super admin." : "Assinado na sua conta.";
     const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
-    const instalado = typeof naMaquina === "object";
+    const instalado = typeof naMaquina === "object", ligadoAqui = instalado && naMaquina.estado.ligado;
     if (e.ligado) {
       const linha = e.conectado
         ? "No celular, abra o endereço abaixo e entre com esta mesma conta. Na primeira vez, este computador pergunta se pode."
-        : "Ligado, mas sem conexão com o servidor agora. O meu-bot tenta de novo sozinho.";
-      return { selo: { texto: e.conectado ? "Ligado" : "Sem conexão", classe: e.conectado ? "pill-on" : "" }, linha, acoes: [{ acao: "desligar", rotulo: "Desligar", principal: false }, ...(instalado ? [abrir] : [])], caminho };
+        : "Permitido, mas sem conexão com o servidor agora. O meu-bot tenta de novo sozinho.";
+      const texto = !e.conectado ? "Sem conexão" : ligadoAqui || naMaquina === "ligado-sem-ficha" ? "Ligado" : "Acesso permitido";
+      return { selo: { texto, classe: e.conectado ? "pill-on" : "" }, linha, acoes: [{ acao: "desligar", rotulo: "Bloquear acesso pela web", principal: false }, ...(ligadoAqui ? [DESLIGAR_MODULO] : []), ...(instalado ? [abrir] : [])], caminho };
     }
     if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} Instale nesta máquina; depois é só permitir o acesso aqui e abrir este meu-bot no celular.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
     if (naMaquina === "lendo" || naMaquina === "sem-resposta") return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
@@ -38,7 +43,11 @@ export function cartaoAcessoWeb(e: AcessoWebEstado, naMaquina: ModuloDoAcessoWeb
     // falta permitir (o main cobra o módulo ligado em alguma máquina, e a listagem anotou esta), sem a ficha para abrir.
     if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} ${DESLIGADO_SEM_FICHA}`, acoes: [], caminho };
     if (naMaquina !== "ligado-sem-ficha" && !naMaquina.estado.ligado) return { selo: situacao(naMaquina), linha: `${origem} Ligue o módulo para poder permitir o acesso pela web.`, acoes: [{ acao: "ligar-modulo", rotulo: "Ligar", principal: true }, abrir], caminho };
-    return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} Permita para abrir este meu-bot no celular.`, acoes: [{ acao: "ligar", rotulo: "Permitir acesso pela web", principal: true }, ...(instalado ? [abrir] : [])], caminho };
+    // O módulo está ligado e o acesso, bloqueado: o selo é o do módulo, e a linha diz do acesso.
+    return {
+      selo: naMaquina === "ligado-sem-ficha" ? { texto: "Ligado", classe: "pill-on" } : situacao(naMaquina), linha: `${origem} O acesso está bloqueado: permita para abrir este meu-bot no celular.`,
+      acoes: [{ acao: "ligar", rotulo: "Permitir acesso pela web", principal: true }, ...(naMaquina === "ligado-sem-ficha" ? [] : [DESLIGAR_MODULO, abrir])], caminho,
+    };
   }
   if (e.aVenda === null) return null;
   const p = reais(e.aVenda.centavos), selo = { texto: `${p}/mês`, classe: "" as const };
@@ -78,8 +87,8 @@ export function passoDaOrdem(e: AcessoWebEstado | null, ordem: "ligar" | "deslig
 }
 /** O que a conversa diz depois de "ligar": pode não ter ligado, se a pessoa cancelou a confirmação. */
 export const avisoDaOrdem = (e: AcessoWebEstado): string => (e.ligado
-  ? `Acesso pela web ligado. No celular, abra ${e.endereco} e entre com esta mesma conta. Na primeira vez, este computador pergunta se pode. Para desligar, escreva "desligar acesso remoto".`
-  : "Acesso pela web desligado.");
+  ? `Acesso pela web permitido. No celular, abra ${e.endereco} e entre com esta mesma conta. Na primeira vez, este computador pergunta se pode. Para bloquear, escreva "bloquear acesso remoto".`
+  : "Acesso pela web bloqueado.");
 
 /** O sinal da lateral, enquanto alguém usa este computador pelo celular; null = ninguém. */
 export function sinalDaWeb(e: AcessoWebEstado | null): string | null {

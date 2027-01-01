@@ -60,7 +60,8 @@ Tema pelo chat (o dono, no mesmo dia: "todos os outros devem seguir esse padrão
   `src/shared/modulos-do-app.ts`): o módulo de repositório de cada um não grava nada para o agente. O app anota em que
   máquina ele está ligado (`settings.modulosDoAppHosts`), a cada leitura dos módulos e a cada ligar, desligar ou
   remover, e o recurso vale na janela dessa máquina. O cartão da cobrinha fica em "Módulos gratuitos"; o do Acesso
-  pela web, em "Adicionais", e só com o módulo ligado ele mostra "Permitir acesso pela web"; o Inspector não tem
+  pela web, em "Adicionais", e só com o módulo ligado ele mostra "Permitir acesso pela web" (o par é "Bloquear acesso
+  pela web"; "Desligar", ali como em todo cartão, é o módulo); o Inspector não tem
   cartão: a pessoa cola o link do repositório dele em "Meus módulos", e a página só aparece para quem tem o Controle
   externo (MCP).
 
@@ -362,7 +363,7 @@ do agente depende dela (seção "Qual caminho para criar um").
   - quem lê a listagem para saber onde um módulo está ligado (o Tema, os módulos do app, os adicionais) conta com o
     que a máquina disse dele;
   - o cartão dele na página diz o mesmo, "Ligado" ou "Desligado" (`moduloNaJanela` devolve `ligado-sem-ficha` ou
-    `desligado-sem-ficha`), sem "Instalar", "Ligar" nem "Abrir o módulo". Fica o que é escolha deste computador: o
+    `desligado-sem-ficha`), sem "Instalar", "Ligar", "Desligar" nem "Abrir o módulo". Fica o que é escolha deste computador: o
     Acesso pela web, com o módulo ligado na máquina, segue oferecendo "Permitir acesso pela web", e a cobrinha, com
     outro módulo na tela sem abas, "Usar a cobrinha";
   - o agente de IA que o app já tinha visto ligado continua no menu de modos, também na leitura em que a máquina não

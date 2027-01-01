@@ -141,9 +141,13 @@ test("o cartão: só para quem tem ou pode comprar; assinado, instala o módulo 
   const parado = cartaoAcessoWeb(estado({ ligado: false }), moduloDoAcesso({ estado: { ligado: false } }));
   assert.deepEqual([parado.selo.texto, acoes(parado), parado.acoes[0].rotulo], ["Desligado", ["ligar-modulo", "abrir"], "Ligar"], "módulo instalado e desligado: liga-se o módulo, não o acesso");
   const pronto = cartaoAcessoWeb(estado({ ligado: false }), moduloDoAcesso());
-  assert.deepEqual([pronto.selo.texto, acoes(pronto), pronto.acoes[0].rotulo, pronto.acoes[0].principal], ["Desligado", ["ligar", "abrir"], "Permitir acesso pela web", true]);
-  // Ligado: Desligar sempre. Quem já usava antes de o módulo existir continua com o acesso, sem o "Abrir o módulo".
-  assert.deepEqual(acoes(cartaoAcessoWeb(estado(), moduloDoAcesso())), ["desligar", "abrir"]); assert.deepEqual(acoes(cartaoAcessoWeb(estado(), "fora")), ["desligar"]); assert.deepEqual(acoes(cartaoAcessoWeb(estado(), "lendo")), ["desligar"]);
+  assert.deepEqual([pronto.selo.texto, acoes(pronto), pronto.acoes[0].rotulo, pronto.acoes[0].principal], ["Ligado", ["ligar", "desligar-modulo", "abrir"], "Permitir acesso pela web", true]);
+  assert.match(pronto.linha, /O acesso está bloqueado/, "com o módulo ligado o selo é o do módulo, e a linha diz do acesso");
+  // Permitido: Bloquear sempre, e o Desligar do módulo quando ele está ligado aqui. Com o módulo em outra máquina do
+  // app o acesso continua, sem o Desligar nem o "Abrir o módulo", e o selo diz só do acesso.
+  const permitido = cartaoAcessoWeb(estado(), moduloDoAcesso());
+  assert.deepEqual(acoes(permitido), ["desligar", "desligar-modulo", "abrir"]); assert.deepEqual(permitido.acoes.map((a) => a.rotulo), ["Bloquear acesso pela web", "Desligar", "Abrir o módulo"]); assert.equal(permitido.selo.texto, "Ligado");
+  assert.deepEqual(acoes(cartaoAcessoWeb(estado(), "fora")), ["desligar"]); assert.equal(cartaoAcessoWeb(estado(), "fora").selo.texto, "Acesso permitido"); assert.deepEqual(acoes(cartaoAcessoWeb(estado(), "lendo")), ["desligar"]);
   assert.equal(cartaoAcessoWeb(estado({ conectado: false }), moduloDoAcesso()).selo.texto, "Sem conexão");
   const v = cartaoAcessoWeb(estado({ liberado: false, ligado: false, aVenda: { rotulo: "x", centavos: 9700, slug: null } }), "fora"); assert.match(v.linha, /97.*o Pro não o inclui/); assert.match(v.linha, /assinou, é só instalar aqui\.$/); assert.deepEqual(acoes(v), ["assinar", "conferir"]);
   const n = { chave: "k", nome: "Safari no iPhone", vistoEm: "2026-12-29T14:02:00", dentro: true };
@@ -177,7 +181,7 @@ test("a ordem na conversa: só a mensagem inteira, só para quem tem, e ligar pe
   // Sem o módulo instalado, pedir para ligar responde onde instalar (o main recusaria); quem já está ligado segue como está.
   assert.equal(passoDaOrdem(estado({ ligado: false }), "ligar", false), "instalar"); assert.equal(passoDaOrdem(estado(), "ligar", false), "ligar");
   assert.match(ler("src/renderer/conversa/acesso-web.ts"), /passoDaOrdem\(estado, ordemDeAcesso\(texto\), moduloDoAppEmAlguma\(ctx\.settings\?\.modulosDoApp, MODULO_ACESSO_WEB\)\)/);
-  assert.match(avisoDaOrdem(estado()), /console\.exemplo\/remoto/); assert.match(avisoDaOrdem(estado({ ligado: false })), /desligado/);
+  assert.match(avisoDaOrdem(estado()), /console\.exemplo\/remoto/); assert.match(avisoDaOrdem(estado()), /Para bloquear, escreva "bloquear acesso remoto"/); assert.match(avisoDaOrdem(estado({ ligado: false })), /bloqueado/);
   const glue = ler("src/main/acesso-web/acesso-web.ts"), permitir = glue.slice(glue.indexOf("function permitirAcessoWeb"), glue.indexOf("function removerNavegador"));
   assert.match(permitir, /defaultId: 1, cancelId: 1/); assert.ok(permitir.indexOf("showMessageBox") > 0 && permitir.indexOf("showMessageBox") < permitir.indexOf("mudarAcessoWeb(true)"));
   // Sem o módulo do Acesso pela web instalado, nem a caixa aparece; e o canal de ligar tem a mesma trava.
