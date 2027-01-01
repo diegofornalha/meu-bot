@@ -200,7 +200,7 @@ const sharedApi: MeuBotSharedApi = {
 const clientApi: MeuBotClientApi = {
   send: (conversationId: string, text: string, anexos?: readonly string[]) => ipcRenderer.invoke("chat:send", { conversationId, text, ...(anexos === undefined || anexos.length === 0 ? {} : { anexos: [...anexos] }) }),
   anexosEscolher: () => ipcRenderer.invoke("anexos:escolher", {}),
-  adicionalEstado: (addon: string) => ipcRenderer.invoke("adicional:estado", { addon }),
+  adicionalEstado: (addon: string, fresco?: boolean) => ipcRenderer.invoke("adicional:estado", { addon, fresco: fresco === true }),
   adicionalConferir: (addon: string) => ipcRenderer.invoke("adicional:conferir", { addon }),
   adicionalAssinar: (addon: string) => ipcRenderer.invoke("adicional:assinar", { addon }),
   acessoWebEstado: () => ipcRenderer.invoke("acesso-web:estado", {}),
@@ -210,9 +210,6 @@ const clientApi: MeuBotClientApi = {
   acessoWebPermitir: () => ipcRenderer.invoke("acesso-web:permitir", {}),
   acessoWebPreferir: (p) => ipcRenderer.invoke("acesso-web:preferir", p),
   acessoWebRemover: (chave: string) => ipcRenderer.invoke("acesso-web:remover", { chave }),
-  statuslineEstado: () => ipcRenderer.invoke("statusline:estado", {}),
-  statuslineConferir: () => ipcRenderer.invoke("statusline:conferir", {}),
-  statuslineAssinar: () => ipcRenderer.invoke("statusline:assinar", {}),
   maisContasEstado: () => ipcRenderer.invoke("contas-claude:adicional-estado", {}),
   maisContasConferir: () => ipcRenderer.invoke("contas-claude:adicional-conferir", {}),
   maisContasAssinar: () => ipcRenderer.invoke("contas-claude:adicional-assinar", {}),

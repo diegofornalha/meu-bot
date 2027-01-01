@@ -1,7 +1,7 @@
 /**
  * Controle externo (MCP) como adicional (add-on meu-bot-controle-externo), a regra pela licença da conta: Pro OU o
- * adicional, e o super admin tem tudo; o teste grátis de 3 dias é Pro em vigor e também libera. Molde da Status line
- * (agente/statusline-adicional-core.ts). Puro: testável com node --test.
+ * adicional, e o super admin tem tudo; o teste grátis de 3 dias é Pro em vigor e também libera. Puro: testável com
+ * node --test.
  */
 import type { AcessoProduto } from "../licenca/licenca";
 export { ADDON_CONTROLE_EXTERNO, SLUG_CONTROLE_EXTERNO } from "../../shared/controle-externo";

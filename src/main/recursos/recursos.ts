@@ -6,10 +6,11 @@
  * A parte pura (manifesto, registro, despacho, quem ativar) está em recursos-core.ts.
  *
  * O recurso que é um adicional (campo `adicional` do manifesto) não tem interruptor em Configurações. Ele segue o
- * padrão do Tema pelo chat (src/shared/adicionais.ts): a conta dá o direito, e o módulo dele, importado em cada
- * máquina, é o que liga. Aqui ele é ativado enquanto há direito e pelo menos uma máquina com o módulo ligado; cada
- * janela só o monta se a máquina dela é uma dessas (`recursosInfo`), e o `recurso:invoke` de outra máquina é
- * recusado. Tudo é conferido de novo a cada mudança da conta e dos módulos de uma máquina (`reaplicarRecursos`).
+ * padrão do Tema pelo chat (src/shared/adicionais.ts): a conta dá o direito (ou, na regra que aceita, a licença da
+ * máquina da janela), e o módulo dele, importado em cada máquina, é o que liga. Aqui ele é ativado enquanto há pelo
+ * menos uma máquina com o direito e o módulo ligado; cada janela só o monta se a máquina dela é uma dessas
+ * (`recursosInfo`), e o `recurso:invoke` de outra máquina é recusado. Tudo é conferido de novo a cada mudança da
+ * conta, dos módulos de uma máquina e do que a licença dela dá (`reaplicarRecursos`).
  *
  * O app nunca cai por causa de um recurso: código que falta, que lança ao carregar ou ao ativar fica no log, o
  * recurso aparece como "não carregou" em Configurações e o `recurso:invoke` dele passa a recusar.
@@ -23,8 +24,8 @@ import { recursosLigados, setRecursoLigado } from "../app/settings";
 import { allMainWindows, hostOfWindow } from "../app/windows";
 import { aoMudarConta } from "../conta/conta";
 import { encerrarDoRetorno, ativarDoModulo } from "../extensao/extensao-core";
-import { direitoDoAdicional, maquinasDoAdicional } from "../licenca/adicional";
-import { adicionalRodaNaMaquina, adicionalRodaNoApp } from "../licenca/adicional-core";
+import { adicionalValeNaMaquina, aoMudarDireitoDaMaquina, aoPerguntarPeloRecurso, direitoDoAdicional, direitoNaMaquina, maquinasComLicenca, maquinasDoAdicional } from "../licenca/adicional";
+import { adicionalRodaNoApp } from "../licenca/adicional-core";
 import { log } from "../maquina/tunnel";
 import { paraJanelasDe } from "../navegador/browser";
 import { abaDoNavegador, buscarPelaSessao, inscreverGanchos, soltarGanchos } from "../navegador/nav-ganchos";
@@ -128,16 +129,16 @@ function encerrar(id: string, p: Presente): void {
   try { e.encerrar(); log(`[recurso ${id}] encerrado`); } catch (err) { log(`[recurso ${id}] o encerrar falhou: ${motivo(err)}`); }
 }
 
-/** Este adicional roda no app agora? Com a conta e as máquinas anotadas neste Mac, sem rede. */
+/** Este adicional roda no app agora? Com a conta, as máquinas e o que a licença de cada uma disse, anotados neste Mac: sem rede. */
 function adicionalRoda(addon: string): boolean {
   const regra = regraDoAdicional(addon);
-  return regra !== null && adicionalRodaNoApp(direitoDoAdicional(regra), maquinasDoAdicional(regra));
+  return regra !== null && adicionalRodaNoApp((maquina) => direitoNaMaquina(regra, maquina), maquinasDoAdicional(regra));
 }
 /** O recurso vale na janela desta máquina? O comum vale em todas; o adicional, só onde o módulo dele está ligado. */
 function valeNaMaquina(p: Presente, maquina: string): boolean {
   if (p.manifesto.adicional === undefined) return true;
   const regra = regraDoAdicional(p.manifesto.adicional.addon);
-  return regra !== null && adicionalRodaNaMaquina(direitoDoAdicional(regra), maquinasDoAdicional(regra), maquina);
+  return regra !== null && adicionalValeNaMaquina(regra, maquina);
 }
 
 /**
@@ -152,12 +153,14 @@ function aplicar(): void {
 }
 
 /**
- * Em que pé cada recurso está, numa linha: é o que diz se uma mudança da conta ou dos módulos mexeu em algum. No
- * adicional entram as máquinas com o módulo ligado: o processo pode seguir ativo e uma janela ganhar ou perder o recurso.
+ * Em que pé cada recurso está, numa linha: é o que diz se uma mudança da conta, dos módulos ou da licença de uma
+ * máquina mexeu no que alguma janela recebe. No adicional entram as máquinas com o módulo ligado (`@`), as que têm o
+ * direito pela licença delas (`#`) e se a conta dá o direito (`$`): o processo pode seguir ativo e uma janela ganhar ou
+ * perder o recurso, ou o cartão dela passar da oferta ao "Falta instalar".
  */
 const retrato = (): string => [...presentes].map(([id, p]) => {
   const regra = regraDoAdicional(p.manifesto.adicional?.addon);
-  return `${id}:${p.estado === undefined ? "desligado" : p.estado === "falhou" ? "falhou" : "ativo"}${regra === null ? "" : `@${[...maquinasDoAdicional(regra)].sort().join("|")}`}`;
+  return `${id}:${p.estado === undefined ? "desligado" : p.estado === "falhou" ? "falhou" : "ativo"}${regra === null ? "" : `@${[...maquinasDoAdicional(regra)].sort().join("|")}#${[...maquinasComLicenca(regra)].sort().join("|")}$${direitoDoAdicional(regra).liberado ? "conta" : ""}`}`;
 }).join(",");
 /** O que as janelas já receberam: o retrato da abertura do app e, depois, o de cada aviso (recursos-core.ts › criarAnuncio). */
 const anuncio = criarAnuncio(retrato);
@@ -185,11 +188,14 @@ export function reaplicarRecursos(): void {
 /** Na abertura do app, antes das janelas: acha os recursos do pacote e ativa os que têm de rodar. Não lança. */
 export function iniciarRecursos(): void {
   achar();
+  // O que o core faz por um adicional (a linha de uso da Status line) só vale no app que leva o recurso dele: é daqui
+  // que a janela tira o cartão e o que ele liga, e o portão do processo principal responde pelo mesmo pacote.
+  aoPerguntarPeloRecurso((addon) => [...presentes.values()].some((p) => p.manifesto.adicional?.addon === addon));
   try { aplicar(); } catch (e) { log(`[recursos] não ativei os recursos: ${motivo(e)}`); }
   // Nenhuma janela abriu ainda: a que abrir lê a lista como ela está agora.
   anuncio.marcar();
-  // Só o adicional depende da conta: sem nenhum no pacote, ninguém precisa ouvir as mudanças dela.
-  if ([...presentes.values()].some((p) => p.manifesto.adicional !== undefined)) aoMudarConta(reaplicarRecursos);
+  // Só o adicional depende da conta e da licença das máquinas: sem nenhum no pacote, ninguém precisa ouvir as mudanças delas.
+  if ([...presentes.values()].some((p) => p.manifesto.adicional !== undefined)) { aoMudarConta(reaplicarRecursos); aoMudarDireitoDaMaquina(reaplicarRecursos); }
 }
 
 /**

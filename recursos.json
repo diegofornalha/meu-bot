@@ -13,5 +13,10 @@
     "id": "anexos",
     "repo": "https://github.com/meu-bot-modulos/meu-bot-anexos",
     "commit": "4a1177c20765acdcfae974c2e81bcba5035ec9fd"
+  },
+  {
+    "id": "statusline",
+    "repo": "https://github.com/meu-bot-modulos/meu-bot-statusline",
+    "commit": "7ec68ffa278a9e44529dd82aab989f6423947124"
   }
 ]

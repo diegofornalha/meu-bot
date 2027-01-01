@@ -1,11 +1,12 @@
 /**
- * Adicionais que seguem o padrão do Tema pelo chat (src/shared/adicionais.ts; hoje, a Fila de mensagens), a parte pura
+ * Adicionais que seguem o padrão do Tema pelo chat (a tabela de src/shared/adicionais.ts), a parte pura
  * da janela: o cartão de cada um no bloco "Adicionais" da página Módulos. É o cartão do Tema (modulos-tema-core.ts) e
  * das Sugestões (modulos-sugestoes-core.ts) escrito uma vez só: o adicional é também um módulo com repositório
  * próprio, então o cartão soma duas leituras, o direito (o estado do adicional) e os módulos da máquina (a lista da
  * página). As quatro frases vêm do `recurso.json` do repositório dele; o selo, a origem, o preço e os botões são os
  * mesmos para todos. Sem DOM: testável com node --test.
  */
+import type { RegraDoAdicional } from "../../shared/adicionais.js";
 import type { AdicionalDoRecurso, AdicionalEstado } from "../../shared/ipc";
 import type { VistaDoCartao } from "../lib/cartao-adicional.js";
 import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
@@ -18,12 +19,17 @@ export type ModuloDoAdicional = NaJanela<Parameters<typeof situacao>[0]>;
 /**
  * O cartão. null = não aparece: ninguém aqui tem o adicional e ele não está à venda neste canal. O módulo na máquina
  * não dá o direito: sem o adicional, o cartão é a oferta mesmo com o módulo ligado. `a`: as frases e a concordância
- * que o `recurso.json` traz. `slug`: a página dele no Marketplace quando o catálogo não diz qual é (a da regra).
+ * que o `recurso.json` traz. `regra`: a página dele no Marketplace quando o catálogo não diz qual é, e se o Pro o
+ * inclui (muda a origem e a frase da oferta).
  */
-export function vistaDoAdicional(e: AdicionalEstado, naMaquina: ModuloDoAdicional, a: Pick<AdicionalDoRecurso, "genero" | "falta" | "ligado" | "desligado" | "venda">, slug: string): VistaDoCartao | null {
-  const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? slug);
+export function vistaDoAdicional(e: AdicionalEstado, naMaquina: ModuloDoAdicional, a: Pick<AdicionalDoRecurso, "genero" | "falta" | "ligado" | "desligado" | "venda">, regra: Pick<RegraDoAdicional, "slug" | "pro">): VistaDoCartao | null {
+  const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? regra.slug);
   if (e.liberado) {
-    const origem = e.incluido ? `Incluíd${a.genero} na sua conta de super admin.` : e.peloTeste === true ? `Incluíd${a.genero} no seu teste grátis.` : `Assinad${a.genero} na sua conta.`;
+    const origem = e.incluido ? `Incluíd${a.genero} na sua conta de super admin.`
+      : e.peloPro === true ? `Incluíd${a.genero} no seu plano Pro.`
+      : e.peloTeste === true ? `Incluíd${a.genero} no seu teste grátis.`
+      : e.pelaMaquina === true ? `Liberad${a.genero} pela licença desta máquina.`
+      : `Assinad${a.genero} na sua conta.`;
     const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
     // O Instalar abre a prévia de Meus módulos com o repositório do adicional (o `repo` da regra dele).
     if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} ${a.falta}`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
@@ -43,8 +49,25 @@ export function vistaDoAdicional(e: AdicionalEstado, naMaquina: ModuloDoAdiciona
   if (!e.logado) return { selo, linha: "Entre na sua conta meu-bot para assinar.", acoes: [{ acao: "marketplace", rotulo: "Ver no Marketplace", principal: true }], caminho };
   return {
     selo,
-    linha: `${a.venda} São ${p} por mês, à parte do plano (o Pro não inclui). O pagamento abre no navegador; assinou, é só instalar aqui.`,
+    linha: `${a.venda} São ${p} por mês, à parte do plano (${regra.pro === true ? `o Pro também ${a.genero} inclui` : "o Pro não inclui"}). O pagamento abre no navegador; assinou, é só instalar aqui.`,
     acoes: [{ acao: "assinar", rotulo: `Assinar · ${p}/mês`, principal: true }, { acao: "conferir", rotulo: "Já assinei: conferir", principal: false }],
     caminho,
   };
+}
+
+/**
+ * Há cartão deste adicional na página Módulos? Só para quem tem o direito, ou com ele à venda neste canal: no resto
+ * `vistaDoAdicional` devolve null. É a pergunta de quem manda a pessoa "pelo cartão" (o passo "Ter a Status line" do
+ * tutorial): sem cartão, o botão a deixaria numa lista que não o tem.
+ */
+export const temCartao = (e: Pick<AdicionalEstado, "liberado" | "aVenda">): boolean => e.liberado || e.aVenda !== null;
+
+/**
+ * O que o core oferece a mais no cartão de um adicional que vale nesta máquina (na Status line, "Escolher o que
+ * aparece", que abre o guia dela): entra antes do "Abrir o módulo". Sem o direito, ou sem o módulo ligado aqui, não há
+ * o que configurar, e o cartão fica como é. `rotulo` null = o core não tem nada a oferecer neste adicional.
+ */
+export function comConfigurar(v: VistaDoCartao, e: Pick<AdicionalEstado, "liberado">, naMaquina: ModuloDoAdicional, rotulo: string | null): VistaDoCartao {
+  if (rotulo === null || !e.liberado || typeof naMaquina === "string" || !naMaquina.estado.ligado) return v;
+  return { ...v, acoes: [{ acao: "configurar", rotulo, principal: false }, ...v.acoes] };
 }

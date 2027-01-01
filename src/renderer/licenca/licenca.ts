@@ -2,6 +2,7 @@ import type { LicenseView } from "../../shared/ipc";
 import { byId as $ } from "../lib/dom.js";
 import { computadorAccess, crmProprioOk, googleAccess, proEmVigor } from "../lib/pro.js";
 import { ctx } from "../app/ctx.js";
+import { licencaDaMaquinaMudou } from "../recursos/adicionais.js";
 import { soComAdicional } from "../../shared/paginas-de-adicional.js";
 
 export let license: LicenseView | null = null;
@@ -35,6 +36,7 @@ export function pintarLinhasDaLicenca(): void { paintComputadorLine(); paintGoog
 export let navLicenseAsked = false;
 export async function refreshLicense(): Promise<LicenseView | null> {
   if (!ctx.caps.chat) { license = null; navLicenseAsked = true; setPlanBadge(false); paintGoogleLines(); ctx.paintEtiquetasPro(); return null; }
+  const antes = JSON.stringify(license);
   try { license = await window.meuBot.getLicense(); } catch { /* backend antigo/fora do ar: fica o que havia */ }
   navLicenseAsked = true;
   setPlanBadge(proEmVigor(license?.license));
@@ -43,7 +45,10 @@ export async function refreshLicense(): Promise<LicenseView | null> {
   paintComputadorLine();
   paintGoogleLines();
   ctx.paintEtiquetasPro();
-  // A linha de uso embaixo da conversa depende do Pro ou do adicional Status line (renderer.ts › comStatusline).
+  // O adicional que vale pela licença da máquina (a Status line: a linha de uso embaixo da conversa) acompanha a mudança
+  // dela: o processo principal a lê de novo e avisa a janela (recursos/adicionais.ts). A primeira leitura desta janela
+  // não é mudança: o processo principal acabou de ler a máquina, e só a lê de novo se ela não tinha respondido.
+  if (JSON.stringify(license) !== antes) licencaDaMaquinaMudou(antes !== "null");
   ctx.paintContext(ctx.active());
   return license;
 }

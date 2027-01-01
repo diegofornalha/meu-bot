@@ -45,9 +45,12 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
   adicional não se instala a partir daquele computador. Quem usava o adicional sem instalar nada passa a depender
   disso, e a frase do changelog diz.
 - **Roda só com as duas coisas**: o direito (o add-on na conta, o super admin ou o teste grátis) e o módulo ligado
-  **naquela máquina**. A janela de uma máquina sem o módulo não monta o código.
+  **naquela máquina**. A janela de uma máquina sem o módulo não monta o código. Na regra que diz `pro`, o Pro em vigor
+  na conta também dá o direito; na que diz `maquina`, a licença da máquina da janela também (o add-on aplicado nela ou,
+  com `pro`, o Pro dela), e só na janela daquela máquina.
 - **Quem libera fica no core**, na tabela `ADICIONAIS_DO_APP` (`src/shared/adicionais.ts`): o add-on, o recurso que
-  traz o código, o módulo e o repositório que o cartão instala, a página no Marketplace e se o teste grátis inclui. O
+  traz o código, o módulo e o repositório que o cartão instala, a página no Marketplace, se o teste grátis inclui, se
+  o Pro inclui (`pro`) e se a licença da máquina da janela também libera (`maquina`). O
   repositório do adicional não decide a própria licença: o manifesto só cita o add-on, e `parseManifesto` recusa o
   add-on que a tabela não tem e o recurso que não é o dela (outro recurso não se passa pela Fila). Importar o módulo
   sem ter o adicional não libera nada: o módulo liga, e o cartão segue sendo a oferta. O preço mora no catálogo da
@@ -60,13 +63,15 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
 O primeiro é a **Fila de mensagens**: [meu-bot-fila](https://github.com/meu-bot-modulos/meu-bot-fila), na organização
 `meu-bot-modulos`, com o nome do add-on. O segundo são os **Anexos na conversa**:
 [meu-bot-anexos](https://github.com/meu-bot-modulos/meu-bot-anexos), que pediu o contrato 3 (os arquivos das
-mensagens). Os outros seguem a mesma receita, um por PR:
+mensagens). O terceiro é a **Status line**: [meu-bot-statusline](https://github.com/meu-bot-modulos/meu-bot-statusline),
+o primeiro sem código de janela para levar (seção "Adicional sem código de janela") e o que trouxe os campos `pro` e
+`maquina`. Os outros seguem a mesma receita, um por PR:
 
 1. Repositório novo do molde da Fila: `modulos.json` e a pasta do módulo (um só, `produto` igual ao add-on),
    `recurso.json` com `adicional` e a `api` que o código usa (`2`, ou `3` se ele mexe nos arquivos das mensagens),
    `codigo/`, `contrato/` e `tests/`. Público, em `meu-bot-modulos`, com o nome do add-on.
-2. Uma linha em `ADICIONAIS_DO_APP`, com a regra que o adicional já tinha (o teste inclui?) e o módulo e o repositório
-   dele.
+2. Uma linha em `ADICIONAIS_DO_APP`, com a regra que o adicional já tinha (o teste inclui? o Pro inclui? a licença
+   da máquina também libera?) e o módulo e o repositório dele. Ninguém perde o direito que tinha na mudança.
 3. O código e os testes dele saem daqui e vão para lá. O que ele precisa do app e a API ainda não dá entra no
    contrato, **para todos**: nada de atalho só para um recurso. A chave de liga-e-desliga dele em `settings.json`
    sai: quem liga é o módulo, por máquina. Contrato que muda (uma função nova, ou só um comentário) pede a cópia nova
@@ -77,9 +82,56 @@ mensagens). Os outros seguem a mesma receita, um por PR:
 5. No changelog, a frase para quem já usava: instalar uma vez em cada máquina onde quer o adicional, e que instalar
    pede o git e o acesso ao GitHub no computador de quem instala.
 
-O que **não** vira recurso: o que é de todos (a conversa, o envio, a página Módulos, o portão das licenças) e o
-adicional que é só uma regra sobre algo de todos. O custo fica escrito: mudar o código de um adicional passa a ser um
+O que **não** vai para o repositório: o que é de todos (a conversa, o envio, a página Módulos, o portão das
+licenças). O adicional que é uma regra sobre algo que divide o lugar com o que é de todos leva para lá o módulo e o
+cartão, e a função fica aqui (a seção seguinte). O custo fica escrito: mudar o código de um adicional passa a ser um
 commit no repositório dele mais um PR aqui trocando o hash.
+
+## Adicional sem código de janela (a Status line, 30 dez 2026)
+
+A linha de uso embaixo da conversa é desenhada por `paintContext` (`src/renderer/renderer.ts`), no mesmo lugar do Zoom
+da janela e ao lado do contador e da lista dos MCPs, que são de todos; a coleta na máquina (`statusline.sh`, o cache
+de limites, `/v1/meu-bot/status`) também é de todos, porque as Contas Claude e os avisos de limite dependem dela. Tirar
+o desenho da linha daqui obrigaria a dar a um recurso o lugar de coisas que não são dele. Então o repositório da
+Status line leva só o que é dela:
+
+- **O módulo**, que a pessoa instala em cada máquina. Ele só marca que a linha está ligada ali: não instala nem
+  remove o `statusline.sh` do Claude Code (isso continua no passo "Instalar" do tutorial e no seletor).
+- **O cartão**, pelo `recurso.json` com o campo `adicional` (o rótulo, o ícone, a área e as quatro frases).
+- **`codigo/` sem função**: o `ativar` e o `montar` existem, porque o empacotamento e o carregador são os de todo
+  recurso, e devolvem um `encerrar` e um `desmontar` que não fazem nada.
+
+O core pergunta se o adicional vale e faz o resto:
+
+- **Na janela**, `adicionalLigado(addon)` (`src/renderer/recursos/adicionais.ts`): é o `ligado` que o processo
+  principal manda na lista dos recursos, ou seja, o direito e o módulo ligado na máquina daquela janela. A linha
+  (`comStatusline`), o passo "Ter a Status line" do tutorial e a entrada "MCPs do agente" da busca leem daí.
+- **No processo principal**, `assertAdicional(addon, máquina, semDireito, semMódulo)` (`src/main/licenca/adicional.ts`):
+  o portão do que o core grava na máquina por um adicional (na Status line, instalar pelo tutorial e escolher o que
+  aparece). As duas frases são de quem chama. A pergunta sem frase é `adicionalValeNaMaquina(regra, máquina)`, a mesma
+  que o carregador faz para a lista de cada janela.
+- **Os dois lados respondem pelo mesmo pacote.** O carregador diz ao portão que recursos o app leva
+  (`aoPerguntarPeloRecurso`, em `iniciarRecursos`): no app sem o recurso do adicional (em dev, sem compilar os
+  recursos) a janela não tem o cartão nem a linha, e o portão recusa com "este app não tem esse adicional".
+- **No cartão**, o core pode oferecer uma ação a mais quando o adicional vale naquela máquina (`comConfigurar`,
+  `src/renderer/recursos/adicional-core.ts`): na Status line, "Escolher o que aparece", que abre o guia dela.
+
+A regra dela trouxe os dois campos que faltavam na tabela. **`pro`**: o Pro em vigor na conta inclui o adicional
+(o cartão diz "Incluída no seu plano Pro", e a oferta, "o Pro também a inclui"). **`maquina`**: a licença da máquina
+da janela também libera, para quem recebeu o plano do admin, máquina por máquina, e não tem nada na conta. Quem lê a
+licença da máquina é o processo principal (`lerLicencaDaJanela`): só na máquina por SSH (em Este Mac a licença é a da
+conta), só quando a conta não dá o direito, com validade de 5 minutos e de novo quando a licença muda
+(`license:changed`, "Já assinei: conferir" e a releitura da janela). O direito pela licença de uma máquina vale só
+na janela dela (`direitoNaMaquina`); o da conta vale em todas. No app de um produto, o que vale no lugar do Pro é o
+produto em dia na máquina, como em todo portão do Pro.
+
+**A licença da máquina também vence pela data, sem evento nenhum.** Por isso o que fica guardado de cada leitura é a
+licença, e não um "tem o direito": o direito sai dela na hora de cada pergunta, com o relógio de agora
+(`criarDireitosPelaMaquina`, em `adicional-core.ts`). O portão e a lista de cada janela deixam de valer no instante do
+vencimento; e, enquanto a licença de alguma máquina dá o direito, o app confere de minuto em minuto
+(`conferirDireitosDasMaquinas`) para o carregador avisar as janelas, que tiram a linha sem ninguém reler a máquina. A
+licença que venceu só volta a valer lida de novo. A máquina que não respondeu não tira o direito: fica a última
+licença que ela disse, até vencer.
 
 ## O que o repositório de um recurso tem
 
@@ -279,8 +331,9 @@ adicional que usa a conversa é o `scripts/tests/fixtures/recurso-adicional/`.
 
 **Em dev, sem compilar os recursos o app abre sem eles**: o `npm run build` apaga `dist/`, e a Fila de mensagens (como
 qualquer adicional que virou recurso) só existe depois de `node scripts/recursos.mjs` (todos os da lista, do commit
-aprovado) ou `--pasta`. O cartão dela some da página Módulos e a caixa espera a resposta acabar. No app empacotado
-isso não acontece: o `package.mjs` sempre compila os do produto.
+aprovado) ou `--pasta`. O cartão dela some da página Módulos e a caixa espera a resposta acabar; o que o core faz por
+um adicional sem código de janela (a linha de uso da Status line) também não vale, porque o portão responde pelo mesmo
+pacote. No app empacotado isso não acontece: o `package.mjs` sempre compila os do produto.
 
 **Para ver um adicional funcionando, falta o módulo dele na máquina.** Antes de o repositório ser publicado, importe-o
 da pasta: em Módulos › Meus módulos, cole o caminho dela no campo do link (precisa ser um repositório git; vale o
@@ -298,17 +351,23 @@ e o aviso do contrato 3), `adicional-de-recurso.test.mjs` (a tabela, o direito, 
 estado por estado, comparado com o do Tema e o das Sugestões) e `anexos.test.mjs` (o que ficou no app dos arquivos
 das mensagens: o transporte, o portão do envio, o clipe, o arrastar e o aviso de quem solta um arquivo sem o
 adicional). A regra, a tela e o módulo da Fila e dos Anexos são testados no repositório de cada um.
+`statusline-adicional.test.mjs` segura a Status line: a regra com `pro` e `maquina` (comparada com a que a janela
+aplicava antes), o cartão com cada origem do direito, "Escolher o que aparece", a linha e o portão do tutorial.
+`adicional-por-maquina.test.mjs` roda o caminho inteiro do adicional que vale por máquina, por comportamento: o
+`adicional.ts` do processo principal com dependências de mentira e relógio (a licença da máquina lida vira direito só
+na janela dela, o carregador é avisado uma vez, o portão, o app sem o recurso, a licença que vence pelo relógio e a
+conferência de minuto em minuto) e a janela com um `window.meuBot` de mentira (a lista, o `recursos:mudou`, a troca de
+conta e a releitura da licença, que só pede a leitura fresca quando ela veio diferente). O carregador
+(`recursos.ts`) só carrega dentro do Electron: dele o teste confere o encaixe pelo texto.
 
 ## O que ficou de fora
 
 - Recurso escolhido pela ficha de um app derivado: o derivado leva os que são adicionais e nenhum outro.
 - Repositório de recurso privado: o CI do Windows precisaria de credencial.
-- Adicional que o Pro inclui: a tabela ainda não tem o campo (a Fila e os Anexos não são do Pro), e o cartão diz "o
-  Pro não inclui"; entra com o primeiro que precisar (a Status line).
-- Adicional liberado pela licença da máquina: a tabela só olha a conta, como a Fila e os Anexos sempre fizeram. O
-  Tema e as Sugestões aceitam as duas; quando o código deles vier para o repositório de cada um, o campo entra.
+- O Tema e as Sugestões ainda têm o cartão e o portão escritos à mão: quando o código deles vier para o repositório
+  de cada um, passam a usar a tabela (os dois aceitam a licença da máquina: o campo `maquina` já existe).
 - Arquivo pela entrada rápida e pelo `conversa_enviar` do controle externo: os dois seguem só com texto.
-- O código dos outros adicionais ainda mora aqui: Status line, Esforço do Claude, Inspector e Acesso pela web,
+- O código dos outros adicionais ainda mora aqui: Esforço do Claude, Inspector e Acesso pela web,
   e também o do Tema pelo chat e o das Sugestões, que já têm o módulo no repositório deles. Cada um é uma PR própria,
   pela receita acima. Mais contas do Claude (uma regra sobre o painel de contas, que é de todos) e o Controle externo
   (o servidor usa quase o app inteiro) ficam para o fim, com os números dos anteriores na mão.
@@ -348,3 +407,25 @@ adicional se liga, e três bordas:
   recusado com a frase que manda instalar, o texto volta para a caixa e os arquivos voltam para a lista (enquanto o
   recurso está montado na janela). Só acontece numa corrida, com o módulo desligado entre o anexar e o enviar: na
   janela de uma máquina sem o módulo não há clipe.
+
+## O que mudou para quem usa a Status line (30 dez 2026)
+
+A linha é a mesma: os mesmos grupos, a mesma escolha do que aparece, a mesma coleta na máquina. Muda como ela se liga:
+
+- **Instalar, por máquina.** Quem tem a Status line (pelo Pro, pelo adicional, pelo teste grátis ou pela licença da
+  máquina) encontra o cartão em "Falta instalar": Instalar importa o módulo do repositório dela, que aparece em Meus
+  módulos, e a linha passa a aparecer nas conversas daquela máquina. **Vale também para quem tem o Pro**: até
+  instalar, a linha não aparece. Desligar o módulo tira a linha daquela máquina e deixa o resto como está. Instalar
+  usa o git do computador de quem está no app e o GitHub ("Instalar usa o git deste computador", acima): quem via a
+  linha sem instalar nada passa a depender disso.
+- **O cartão é o de todo adicional com repositório**: a oferta, "Falta instalar", Ligado e Desligado, com a origem do
+  direito escrita ("Incluída no seu plano Pro.", "Liberada pela licença desta máquina."). Sem o direito e sem o
+  adicional à venda no canal, o cartão não aparece (antes ele mandava ver no Marketplace).
+- **O passo "Ter a Status line" do tutorial não vende mais**: diz o que falta (assinar, ou instalar o módulo) e
+  abre a página Módulos na lista. Com a linha ligada na máquina, o tutorial continua sozinho. Sem o direito e com o
+  adicional fora de venda no canal não há cartão (`temCartao`): o passo diz isso e não mostra o botão.
+- **O portão do tutorial confere a máquina**: instalar pelo tutorial e gravar a escolha do que aparece pedem o direito
+  e o módulo ligado naquela máquina, com a frase do que falta.
+- **No app de um produto com máquina fixa** (o Claude Code Compartilhado) vale o mesmo: o módulo fica no usuário de
+  cada pessoa naquela máquina (`~/.local/share/meu-bot/modulos`, a box dela), e é ela que instala, pelo cartão. Até
+  lá, a linha de uso não aparece na janela dela.

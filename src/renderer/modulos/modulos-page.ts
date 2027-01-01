@@ -13,7 +13,7 @@
  * Tudo o que a ficha mostra vem do modulos.json do repositório (modulos-core.ts): é texto puro, desenhado com `el`,
  * nunca HTML. O estado mora na máquina (main › modulos/modulos.ts); aqui só se mostra e se pede.
  */
-import type { AdicionalEstado, AnexosEstado, EsforcoEstado, MaisContasEstado, AcessoWebEstado, PerguntasEstado, StatuslineEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista, RecursoInfo, TemaEstado } from "../../shared/ipc";
+import type { AdicionalEstado, AnexosEstado, EsforcoEstado, MaisContasEstado, AcessoWebEstado, PerguntasEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista, RecursoInfo, TemaEstado } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { ehIcone, icone, type NomeIcone } from "../lib/icones.js";
 import { carregando } from "../lib/carregando.js";
@@ -25,8 +25,7 @@ import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
 import { COBRINHA, cartaoCobrinha, chaveDaTelaVazia, chaveDosVistosNaTelaVazia, guardarTelaVazia, lerTelaVazia, telaVaziaEhPadrao, telaVaziaPadrao, telaVaziaVale } from "./modulos-cobrinha.js";
 import type { VistaDoCartao } from "../lib/cartao-adicional.js";
 import { regraDoAdicional } from "../../shared/adicionais.js";
-import { vistaDoAdicional } from "../recursos/adicional-core.js";
-import { DESCRICAO_STATUSLINE, cartaoStatusline } from "../lib/statusline-adicional-core.js";
+import { comConfigurar, vistaDoAdicional } from "../recursos/adicional-core.js";
 import { DESCRICAO_ACESSO_WEB, cartaoAcessoWeb } from "../lib/acesso-web-core.js";
 import { DESCRICAO_MAIS_CONTAS, cartaoMaisContas } from "../lib/contas-claude-adicional-core.js";
 import { DESCRICAO_ESFORCO, cartaoEsforco } from "../lib/esforco-adicional-core.js";
@@ -87,10 +86,8 @@ export interface ModulosPageDeps {
    * (recursos/adicionais.ts). null = app sem conversa. Aparecem também no app de um produto só (o Compartilhado), que
    * não mostra o "Já incluído".
    */
-  adicionaisDeRecurso: { lista(): readonly RecursoInfo[]; estado(addon: string): AdicionalEstado | null; assinar(addon: string): Promise<ModuloAssinarResultado>; conferir(addon: string): Promise<AdicionalEstado> } | null;
-  /** O adicional "Status line" (lib/statusline-adicional-core.ts › cartaoStatusline), sem ligar e desligar; o estado é o da linha de uso. */
-  statusline: { estado(): StatuslineEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<StatuslineEstado>; mudar(ligar: boolean): Promise<void>; /** "Escolher o que aparece": abre o guia statusline (fora da lista); null onde o app não instala na máquina. */ configurar: (() => void) | null } | null;
-  /** O adicional "Controle externo (MCP)" (lib/controle-externo-core.ts › cartaoControleExterno), no molde da Status line; ligar e escolher ficam em Configurações. */
+  adicionaisDeRecurso: { lista(): readonly RecursoInfo[]; estado(addon: string): AdicionalEstado | null; assinar(addon: string): Promise<ModuloAssinarResultado>; conferir(addon: string): Promise<AdicionalEstado>; /** O que o core oferece a mais no cartão de um adicional que vale nesta máquina (na Status line, "Escolher o que aparece": abre o guia dela, fora da lista); null = nada. */ configurar(addon: string): { rotulo: string; abrir(): void } | null } | null;
+  /** O adicional "Controle externo (MCP)" (lib/controle-externo-core.ts › cartaoControleExterno); ligar e escolher ficam em Configurações. */
   controleExterno: { estado(): ControleExternoEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<ControleExternoEstado>; mudar(ligar: boolean): Promise<void>; /** "Escolher o que ele vê": abre Configurações › Controle externo (MCP). */ configurar: () => void } | null;
   /**
    * O adicional "Acesso pela web" (lib/acesso-web-core.ts › cartaoAcessoWeb): só aparece para quem tem ou pode comprar.
@@ -721,9 +718,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   /*
    * ---------- os adicionais (Adicionais): "Anexos na conversa", "Fila de mensagens", "Status line"… ----------
    * Todos seguem o mesmo caminho na compra: assinar e a espera do pagamento. Depois, o adicional com repositório (o
-   * Tema, as Sugestões e os da tabela: os Anexos na conversa e a Fila de mensagens) instala o módulo dele, e os outros
+   * Tema, as Sugestões e os da tabela: os Anexos na conversa, a Fila de mensagens e a Status line) instala o módulo dele, e os outros
    * já valem ou levam ao lugar onde se configuram. Cada um guarda o seu estado de tela (ocupado, espera, erro) e
-   * desenha o cartão pela vista pura dele (cartaoStatusline…). O adicional da tabela não tem vista própria aqui: o
+   * desenha o cartão pela vista pura dele (cartaoEsforco…). O adicional da tabela não tem vista própria aqui: o
    * cartão sai do `recurso.json` dele (vistaDoAdicional).
    */
   /** O que o cartão de um adicional pede a quem guarda o estado dele (o formato vem do primeiro que teve cartão, os anexos). */
@@ -744,10 +741,11 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const pronto = dosRecursos.get(regra.addon);
     if (pronto !== undefined) return pronto;
     const addon = regra.addon;
+    const extra = dep.configurar(addon);
     // A vista só é pedida com o cartão à mostra (adicionalAparece), quando ela não é null. Ligar e desligar são do
     // módulo, na ficha dele: o `mudar` do cartão não tem o que fazer.
-    const ad = novoAdicional(info.rotulo, ehIcone(a.icone) ? a.icone : "blocks", `modulo-cartao-${info.id}`, info.descricao, (e) => vistaDoAdicional(e, moduloNaMaquina(regra.modulo), a, regra.slug)!,
-      { estado: () => dep.estado(addon), assinar: () => dep.assinar(addon), conferir: () => dep.conferir(addon), mudar: () => Promise.resolve() }, null, a.area);
+    const ad = novoAdicional(info.rotulo, ehIcone(a.icone) ? a.icone : "blocks", `modulo-cartao-${info.id}`, info.descricao, (e) => { const naMaquina = moduloNaMaquina(regra.modulo); return comConfigurar(vistaDoAdicional(e, naMaquina, a, regra)!, e, naMaquina, extra?.rotulo ?? null); },
+      { estado: () => dep.estado(addon), assinar: () => dep.assinar(addon), conferir: () => dep.conferir(addon), mudar: () => Promise.resolve() }, extra === null ? null : () => { extra.abrir(); }, a.area);
     ad.modulo = { id: regra.modulo, repo: regra.repo };
     dosRecursos.set(addon, ad);
     return ad;
@@ -755,11 +753,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   /** O cartão de um adicional que é recurso aparece? Com o estado lido e, sem o direito, só com ele à venda neste canal (como o do Tema). */
   function adicionalAparece(info: RecursoInfo): boolean {
     const a = info.adicional; const regra = regraDoAdicional(a?.addon); const e = regra === null ? null : deps.adicionaisDeRecurso?.estado(regra.addon) ?? null;
-    return a !== null && regra !== null && e !== null && vistaDoAdicional(e, moduloNaMaquina(regra.modulo), a, regra.slug) !== null;
+    return a !== null && regra !== null && e !== null && vistaDoAdicional(e, moduloNaMaquina(regra.modulo), a, regra) !== null;
   }
-  // A vista da Status line lê o `peloPro` do estado dela; o main sempre o manda (StatuslineEstado).
-  const sx: Adicional | null = deps.statusline === null ? null : novoAdicional("Status line", "sliders-horizontal", "modulo-cartao-statusline", DESCRICAO_STATUSLINE, (e) => cartaoStatusline({ peloPro: false, ...e }, deps.statusline?.configurar != null), deps.statusline, deps.statusline.configurar);
-  // O do Controle externo lê o `peloPro` do estado dele, como a Status line; liberado, leva a Configurações.
+  // O do Controle externo lê o `peloPro` do estado dele; liberado, leva a Configurações.
   const cx: Adicional | null = deps.controleExterno === null ? null : novoAdicional("Controle externo (MCP)", "plug", "modulo-cartao-controle-externo", DESCRICAO_CONTROLE_EXTERNO, (e) => cartaoControleExterno({ peloPro: false, ...e }, true), deps.controleExterno, deps.controleExterno.configurar, "Claude Code e Cursor");
   // O do esforço não tem o que configurar no cartão: liberado, a pessoa escolhe o nível no medidor da conversa. Como o
   // do Acesso pela web, a vista só é pedida com o cartão à mostra (esforcoAparece): sem o adicional e fora de venda, ele não aparece.
@@ -813,7 +809,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // O das Sugestões segue o mesmo caminho, com o repositório e o módulo dele.
     if (ad === gx && acao === "instalar") { instalarDe(REPO_SUGESTOES); return; }
     if (ad === gx && (acao === "abrir" || acao === "ligar")) { abrirFicha(MODULO_SUGESTOES, acao === "ligar"); return; }
-    // E os adicionais da tabela (hoje, a Fila de mensagens), cada um com o módulo e o repositório da regra dele.
+    // E os adicionais da tabela (src/shared/adicionais.ts), cada um com o módulo e o repositório da regra dele.
     if (ad.modulo !== null && acao === "instalar") { instalarDe(ad.modulo.repo); return; }
     if (ad.modulo !== null && (acao === "abrir" || acao === "ligar")) { abrirFicha(ad.modulo.id, acao === "ligar"); return; }
     // O do Acesso pela web também se instala; nele "ligar" é permitir o acesso (segue abaixo), e ligar o módulo tem nome próprio.
@@ -863,7 +859,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const recursos = new Map<string, Adicional>();
     for (const info of deps.adicionaisDeRecurso?.lista() ?? []) { const ad = adicionalAparece(info) ? adicionalDoRecurso(info) : null; if (ad !== null && info.adicional !== null) recursos.set(info.adicional.addon, ad); }
     const lugarDe = (addon: string): Adicional | null => { const ad = recursos.get(addon) ?? null; recursos.delete(addon); return ad; };
-    const ax = lugarDe("meu-bot-anexos"), fx = lugarDe("meu-bot-fila");
+    const ax = lugarDe("meu-bot-anexos"), fx = lugarDe("meu-bot-fila"), sx = lugarDe("meu-bot-statusline");
     const lista = [ax, fx, esforcoAparece() ? ex : null, mx, sx, cx, temaAparece() ? tx : null, sugestoesAparece() ? gx : null, acessoWebAparece() ? wx : null, ...recursos.values()].filter((a): a is Adicional => a !== null);
     if (lista.length === 0) return null;
     const box = el("div", "modulos-bloco");

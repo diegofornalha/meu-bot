@@ -191,7 +191,8 @@ em cima do contador.
   "Ligar" ou "Abrir". Sem o Pro, o texto avisa antes que instalar é grátis e que o agente só usa com o Pro. Se a máquina
   não respondeu, não há sugestão: não dá para dizer o que falta. Também não há onde a página Módulos não abre.
 - **Sem o contador à vista** (janela estreita, linha recolhida), a paleta abre a mesma lista: "MCPs do agente". Os dois
-  caminhos são da linha de uso, e só existem com o adicional Status line ou o Pro.
+  caminhos são da linha de uso, e só existem com a Status line ligada naquela máquina: o adicional ou o Pro, e o
+  módulo dela instalado.
 - **Arquivos**: `lib/mcps-core.ts` (as linhas, os avisos e a sugestão, puro), `conversa/mcps.ts` (o desenho),
   `renderer.ts` (`abrirMcps`), `style.css` (`.cartao-mcps`, `.mcp-*`) e o canal `chat:mcps-agora`.
 
