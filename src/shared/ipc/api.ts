@@ -101,6 +101,10 @@ export interface MainEvents {
   /** Módulos de produto (meu-bot-diego): uma linha do instalador do módulo `id`. */
   "modulos:progress": { id: string; line: string };
   /** A página de um módulo pediu uma ação ao app (lista fechada: modulos-pagina-core.ts › lerAcao). */
+  /** Avisos de módulo nesta máquina: quem a pessoa deixou avisar neste computador e quem tem aviso não visto. */
+  "modulos:avisos": { ligados: string[]; pontos: string[] };
+  /** A pessoa clicou na notificação de um módulo: a janela abre a página dele. */
+  "modulos:abrir": { id: string };
   "modulos:acao": { id: string; rotulo: string } & ({ acao: "chat"; texto: string } | { acao: "planilha"; link: string; aba: string; tipo: string } | { acao: "audio"; titulo: string; texto: string; ref: string; nome: string; dados: Uint8Array | null } | { acao: "aviso"; titulo: string; texto: string } | { acao: "aba"; caminho: string; titulo: string });
   /** meu-bot-admin, backup e mudança de máquina: bytes recebidos ou uma linha da restauração. */
   "admin:backup-progress": { bytes?: number; line?: string };
@@ -623,6 +627,11 @@ export interface MeuBotClientApi {
   modulosTestar(id: string): Promise<ModuloTeste>;
   /** Abre a página própria do módulo: forward até o serviço dele na máquina, com o token; o <webview> usa a partição devolvida. */
   modulosAbrirPagina(id: string): Promise<ModuloPaginaAberta>;
+  /** Avisos de módulo: o estado desta máquina e a caixa "Avisar neste computador" da ficha. */
+  modulosAvisos(): Promise<{ ligados: string[]; pontos: string[] }>;
+  modulosAvisar(id: string, ligar: boolean): Promise<{ ligados: string[]; pontos: string[] }>;
+  /** A pessoa abriu a página do módulo: o ponto dele apaga. */
+  modulosAvisosVistos(id: string): Promise<{ ligados: string[]; pontos: string[] }>;
   /** Planilha pedida pela página do módulo, já confirmada pela pessoa: lê com a Conta Google e entrega ao módulo. */
   modulosPlanilha(id: string, p: { link: string; aba: string; tipo: string; simular: boolean }): Promise<ModuloPlanilhaResultado>;
   modulosListar(): Promise<ModulosLista[]>;

@@ -2652,6 +2652,7 @@ function pintarModulosNaLateral(lista: ModuloNaLateral[]): void {
     const b = el("button", "wa-line acervo-line modulo-lateral-line"); b.type = "button"; b.id = idDaLinha(m.id);
     b.title = `${m.rotulo}: abre a página do módulo (ou a ficha, se ele não tem página)`;
     b.append(el("span", "acervo-icon modulo-lateral-letra", (m.rotulo.trim()[0] ?? "?").toUpperCase()), el("span", "grow", m.rotulo));
+    if (pg.comAviso(m.id)) { const p = el("span", "si-naolida"); p.setAttribute("role", "img"); p.setAttribute("aria-label", "aviso novo"); b.append(p); b.title = `${m.rotulo} tem um aviso novo`; }
     b.addEventListener("click", () => { void pg.abrirDaLateral(m.id); });
     const x = el("button", "modulo-lateral-x", "×"); x.type = "button";
     x.title = 'Tirar da lateral. O módulo continua instalado; para voltar, marque "Mostrar na lateral" na ficha dele';
@@ -2935,6 +2936,7 @@ void (async () => {
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());
     // A página de um módulo pediu para levar um texto ao chat: só preenche; quem envia é a pessoa.
     // Planilha: só um cartão de confirmação acima da página do módulo (nada é lido sem a pessoa clicar).
+    window.meuBot.on("modulos:abrir", ({ id }) => { void modulosPage?.abrirDaLateral(id); });
     window.meuBot.on("modulos:acao", (a) => {
       if (a.acao === "chat") void preencherChat(a.texto, `Sugerido pela página ${a.rotulo}: revise e envie quando quiser.`);
       else if (a.acao === "planilha") modulosPage?.pedirPlanilha(a);

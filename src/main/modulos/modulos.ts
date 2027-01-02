@@ -23,6 +23,7 @@ import { lerValoresPlanilha } from "../google/planilha";
 import { idDaPlanilha } from "../google/planilha-core";
 import { fraseSemRespostaDoModulo, garantirPaginaNoAr, lerRespostaPlanilha, origemForward, paginaStatusSh, parsePaginaStatus, particaoModulo, tokenSh, urlPagina } from "./modulos-pagina-core";
 import { ensureForwardExtra } from "../maquina/tunnel";
+import { type AvisoModulo, RESPOSTA_MAX, lerAvisos } from "./modulos-avisos-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { umaPorVez } from "../maquina/uma-por-vez";
 import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, indisponivelAqui, lerTeste, ligadosNoEstado, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
@@ -602,6 +603,33 @@ async function abrirPaginaAgora(host: string, id: string): Promise<ModuloPaginaA
   const particao = particaoModulo(id, host);
   paginas.set(particao, { host, origem: origemForward(local), id, rotulo: m.rotulo, token: st.token });
   return { url: urlPagina(local, m.pagina.caminho, st.token), particao };
+}
+
+/**
+ * Os avisos que o módulo tem agora (`"avisos": true` no manifesto), pelo serviço da página dele. null = não há o que
+ * perguntar: módulo sem avisos ou com o serviço parado (aqui ele não é religado; abrir a página é que religa). Desligado não avisa nada.
+ */
+export async function avisosDoModulo(host: string, id: string): Promise<{ rotulo: string; avisos: AvisoModulo[] } | null> {
+  const { m } = await liberado(host, id);
+  if (m.pagina === null || !m.avisos) return null;
+  const s = await runSsh(host, `${paginaStatusSh(id, m.pagina.porta)}\n`, 30_000);
+  const st = s.code === 0 ? parsePaginaStatus(s.stdout) : null;
+  if (st === null) throw new Error("a máquina não respondeu");
+  if (!st.ligado) return { rotulo: m.rotulo, avisos: [] };
+  if (!st.rodando || st.token === null) return null;
+  const local = host === LOCAL_HOST ? m.pagina.porta : await ensureForwardExtra(host, m.pagina.porta);
+  // `redirect: "error"`: o token da instalação vai só ao serviço do módulo, nunca atrás de um 3xx para outro destino.
+  const r = await fetch(`${origemForward(local)}/__meu-bot/avisos`, { redirect: "error", headers: { authorization: `Bearer ${st.token}` }, signal: AbortSignal.timeout(10_000) });
+  if (!r.ok) { await r.body?.cancel(); throw new Error(`o módulo respondeu ${r.status}`); }
+  const avisos = lerAvisos(await jsonCurto(r));
+  if (avisos === null) throw new Error("resposta que o app não entende");
+  return { rotulo: m.rotulo, avisos };
+}
+/** O corpo até RESPOSTA_MAX; passou disso, para de ler (o serviço é de fora). null = não é JSON. */
+async function jsonCurto(r: Response): Promise<unknown> {
+  const partes: Uint8Array[] = []; let total = 0;
+  for await (const p of r.body ?? []) { total += p.byteLength; if (total > RESPOSTA_MAX) throw new Error("resposta grande demais"); partes.push(p); }
+  try { return JSON.parse(Buffer.concat(partes).toString("utf8")) as unknown; } catch { return null; }
 }
 
 /**

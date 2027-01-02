@@ -48,7 +48,7 @@ export interface ModulosPageDeps {
   definePage(id: string, title: string, panel: HTMLElement, render: () => void): PageTab;
   openPage(page: PageTab): void;
   armConfirm(btn: HTMLButtonElement, label: string, run: () => void): void;
-  api: Pick<MeuBotApi, "modulosAbrirPagina" | "modulosPlanilha" | "modulosAtualizarFonte" | "modulosListar" | "modulosPrevia" | "modulosImportar" | "modulosRemover" | "modulosLigar" | "modulosDesligar" | "modulosTestar" | "modulosCredenciais" | "modulosOpcoes" | "modulosOferta" | "modulosAssinar" | "modulosConferirCompra" | "openExternal" | "contaAbrirConsole" | "on">;
+  api: Pick<MeuBotApi, "modulosAbrirPagina" | "modulosAvisos" | "modulosAvisar" | "modulosAvisosVistos" | "modulosPlanilha" | "modulosAtualizarFonte" | "modulosListar" | "modulosPrevia" | "modulosImportar" | "modulosRemover" | "modulosLigar" | "modulosDesligar" | "modulosTestar" | "modulosCredenciais" | "modulosOpcoes" | "modulosOferta" | "modulosAssinar" | "modulosConferirCompra" | "openExternal" | "contaAbrirConsole" | "on">;
   /** Leva uma pergunta pronta ao chat do agente (o mesmo caminho dos tutoriais). */
   goToChat(message: string, hint: string): Promise<void>;
   /** Máquina desta janela (as marcações dos primeiros passos são por máquina); lida na hora, não na montagem. */
@@ -128,7 +128,7 @@ const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1,
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
-export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; /** A página na lista, mesmo que tenha ficado na ficha de um módulo: para quem manda procurar um cartão dela. */ abrirNaLista: () => void; naLateral: () => ModuloNaLateral[]; /** Os módulos de agente ligados, para o menu de modos. */ agentes: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void>; /** Pedidos de fora da página (a lista dos MCPs, conversa/mcps.ts). */ situacaoDoModulo: (id: string) => Promise<ModuloDoTema>; rotuloDoModulo: (id: string) => string | null; instalarPeloLink: (repositorio: string) => Promise<void>; abrirFichaDoModulo: (id: string, ligar: boolean) => Promise<void>; daTelaVazia: () => ModuloNaLateral | null; escolherTelaVazia: (m: ModuloNaLateral | null) => void; prepararTelaVazia: () => Promise<void> | null } {
+export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; /** A página na lista, mesmo que tenha ficado na ficha de um módulo: para quem manda procurar um cartão dela. */ abrirNaLista: () => void; naLateral: () => ModuloNaLateral[]; /** O módulo tem aviso que a pessoa ainda não viu (o ponto na linha dele). */ comAviso: (id: string) => boolean; /** Os módulos de agente ligados, para o menu de modos. */ agentes: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void>; /** Pedidos de fora da página (a lista dos MCPs, conversa/mcps.ts). */ situacaoDoModulo: (id: string) => Promise<ModuloDoTema>; rotuloDoModulo: (id: string) => string | null; instalarPeloLink: (repositorio: string) => Promise<void>; abrirFichaDoModulo: (id: string, ligar: boolean) => Promise<void>; daTelaVazia: () => ModuloNaLateral | null; escolherTelaVazia: (m: ModuloNaLateral | null) => void; prepararTelaVazia: () => Promise<void> | null } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
   let page: PageTab | null = null;
@@ -164,6 +164,12 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     logs.set(id, { linhas: [...l.linhas, line].slice(-8), ruim: false });
     if (!panel.hidden) render();
   });
+
+  /* ---------- avisos de módulo ("Avisar neste computador"; main › modulos-avisos.ts) ---------- */
+  let avisam: { ligados: string[]; pontos: string[] } = { ligados: [], pontos: [] };
+  const receberAvisos = (a: { ligados: string[]; pontos: string[] }): void => { avisam = a; deps.aoMudarLateral?.(naLateral()); if (!panel.hidden) render(); };
+  deps.api.on("modulos:avisos", receberAvisos);
+  void deps.api.modulosAvisos().then(receberAvisos).catch(() => { /* sem isto só falta o ponto; a próxima mudança chega pelo evento */ });
 
   /* ---------- marcações à mão dos primeiros passos (por máquina, neste Mac) ---------- */
   /** A lista (o produto) de um módulo: os ids não se repetem entre produtos (o main ignora o repetido). */
@@ -359,6 +365,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
   async function abrirPagina(m: ModuloVista): Promise<void> {
     if (m.pagina === null) return;
+    if (avisam.pontos.includes(m.id)) void deps.api.modulosAvisosVistos(m.id).then(receberAvisos).catch(() => { /* o ponto fica para a próxima abertura */ });
     let p = paginas.get(m.id);
     if (p === undefined) {
       const painel = el("section", "acervo-panel modulo-pagina-panel"); painel.hidden = true;
@@ -594,6 +601,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     linha("Identificador", m.id);
     linha("Protocolo", `MBP ${p.mbp}`);
     if (m.pagina !== null) linha("Porta", String(m.pagina.porta));
+    if (m.avisos) linha("Avisos", "Este módulo pode avisar você. Só avisa se você marcar isso na ficha dele");
     if (m.requisitos.length > 0) linha("Requisitos", m.requisitos.join(" · "));
     if (m.requer.length > 0) linha("Usa os módulos", m.requer.join(", "));
     if (m.credenciais.length > 0) linha("Chaves", m.credenciais.map((c) => c.rotulo).join(", "));
@@ -1156,6 +1164,16 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     return rot;
   }
 
+  /** "Avisar neste computador": só em módulo que declara `avisos`; começa desligado e vale para este computador. */
+  function caixaDosAvisos(m: ModuloVista): HTMLElement {
+    const rot = el("label", "modulo-na-lateral");
+    const cx = document.createElement("input"); cx.type = "checkbox"; cx.checked = avisam.ligados.includes(m.id); cx.disabled = !m.estado.ligado && !cx.checked;
+    rot.title = m.estado.ligado ? "Um ponto na linha do módulo e uma notificação sem som quando ele tiver algo novo. O app pergunta a cada 15 minutos, com esta janela aberta" : "Ligue o módulo para escolher";
+    cx.addEventListener("change", () => { const quer = cx.checked; cx.disabled = true; void deps.api.modulosAvisar(m.id, quer).then(receberAvisos).catch(() => { cx.checked = !quer; cx.disabled = false; }); });
+    rot.append(cx, el("span", "", "Avisar neste computador"));
+    return rot;
+  }
+
   /** "Abrir ao fechar todas as abas": em módulo com página própria, no app que tem tela sem abas; desligado, não dá para marcar. */
   function caixaDaTelaVazia(m: ModuloVista): HTMLElement {
     const rot = el("label", "modulo-na-lateral");
@@ -1180,6 +1198,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (m.testar !== null) cab.append(btn(ocupado === m.id ? "Testando…" : "↻ Testar conexão", "btn-ghost modulo-testar", () => { void testar(m); }, !m.estado.ligado || l.erroMaquina !== null));
     // As duas escolhas, uma embaixo da outra: lado a lado espremiam a descrição do módulo.
     const escolhas = el("div", "modulo-escolhas"); escolhas.append(caixaDaLateral(m));
+    if (m.avisos) escolhas.append(caixaDosAvisos(m));
     if (m.pagina !== null && deps.cobrinha !== null) escolhas.append(caixaDaTelaVazia(m));
     cab.append(escolhas);
     f.append(voltar, cab);
@@ -1345,6 +1364,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     abrirAba,
     repintarLista,
     naLateral,
+    comAviso: (id: string): boolean => avisam.pontos.includes(id),
     agentes,
     tirarDaLateral,
     abrirDaLateral,
