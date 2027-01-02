@@ -200,11 +200,11 @@ test("a janela: a oferta com preço e Assinar; com o direito, o cartão é o do 
     assert.deepEqual(antigo.acoes, [CONFIGURAR]);
     // Falta instalar: só o Instalar; quem já tinha o controle ligado lê que ele continua.
     const falta = janela.cartaoControleExterno(tem(), "fora", true);
-    assert.equal(falta.selo.texto, "Falta instalar"); assert.match(falta.linha, texto);
+    assert.equal(falta.selo.texto, "Desligado"); assert.match(falta.linha, texto);
     assert.deepEqual(falta.acoes, [{ acao: "instalar", rotulo: "Instalar", principal: true }]);
     assert.match(falta.linha, /Instale nesta máquina; depois ligue e escolha o que o cliente vê em Configurações › Controle externo \(MCP\)\.$/);
     const jaLigado = janela.cartaoControleExterno(tem({ ligado: true }), "fora", true);
-    assert.equal(jaLigado.selo.texto, "Falta instalar");
+    assert.equal(jaLigado.selo.texto, "Desligado");
     assert.match(jaLigado.linha, /já está ligado e continua valendo/);
     // Módulo desligado: Ligar (o do módulo) e a ficha.
     const desligado = janela.cartaoControleExterno(tem(), ficha(false), true);

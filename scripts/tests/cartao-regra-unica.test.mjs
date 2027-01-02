@@ -118,15 +118,15 @@ test("módulo desligado nesta máquina: o cartão tem Ligar, com o selo Desligad
   assert.ok(n >= 10, `poucas combinações conferidas: ${n}`);
 });
 
-test("módulo fora da máquina: o cartão tem Instalar, com o selo de quem falta instalar", () => {
+test("módulo fora da máquina: o cartão tem Instalar, com o selo Desligado", () => {
   let n = 0;
   for (const { onde, naMaquina, conta, nome, v, permitido } of todas()) {
     if (naMaquina !== "fora" || (!conta.liberado && nome !== "cartaoCobrinha")) continue;
     if (permitido) { assert.equal(acoesDe(v, "instalar").length, 0, onde); continue; }
     n += 1;
     assert.deepEqual(acoesDe(v, "instalar"), [{ acao: "instalar", rotulo: "Instalar", principal: true }], onde);
-    // A cobrinha é grátis e diz isso no selo; os outros dizem "Falta instalar".
-    assert.equal(v.selo.texto, nome === "cartaoCobrinha" ? "Grátis" : "Falta instalar", onde);
+    // A cobrinha é grátis e diz isso no selo; os outros dizem "Desligado": só há ligado ou desligado.
+    assert.equal(v.selo.texto, nome === "cartaoCobrinha" ? "Grátis" : "Desligado", onde);
   }
   assert.ok(n >= 10, `poucas combinações conferidas: ${n}`);
 });
@@ -151,9 +151,11 @@ test("o selo não promete o que o cartão não tem", () => {
     if (v.selo.texto === "Desligado") {
       // Sem a ficha neste computador não há como ligar daqui: o cartão diz isso e não oferece nada.
       if (naMaquina === "desligado-sem-ficha") assert.deepEqual(v.acoes, [], onde);
+      // Fora da máquina o botão é Instalar; já nela, Ligar.
+      else if (naMaquina === "fora") assert.equal(acoesDe(v, "instalar").length, 1, `${onde}: selo Desligado sem Instalar`);
       else assert.ok(comFicha && !naMaquina.estado.ligado && v.acoes.some((x) => x.rotulo === "Ligar"), `${onde}: selo Desligado sem Ligar`);
     }
-    if (v.selo.texto === "Falta instalar") assert.equal(acoesDe(v, "instalar").length, 1, `${onde}: selo Falta instalar sem Instalar`);
+    assert.doesNotMatch(v.selo.texto, /falta instalar/i, `${onde}: são dois estados, ligado ou desligado`);
     // "Ligado" sem Desligar só quando este computador não tem a ficha ou a lista da máquina: aí não há o que desligar daqui.
     if (SELO_LIGADO.test(v.selo.texto) && acoesDe(v, "desligar-modulo").length === 0) assert.ok(!comFicha && naMaquina !== "fora" && naMaquina !== "desligado-sem-ficha", `${onde}: selo ${v.selo.texto} sem Desligar`);
   }
@@ -236,7 +238,7 @@ test("toda vista de cartão do app está nesta tabela", () => {
 
 test("os estados e a oferta são escritos uma vez só: as vistas usam o montador (modulos/cartao-do-modulo.ts)", () => {
   // Frases que só o montador escreve. Um cartão que as repete refez os estados à mão, e é assim que eles se separam.
-  const SO_DO_MONTADOR = [/"Falta instalar"/, /"Abrir o módulo"/, /rotulo: "Instalar"/, /rotulo: "Ligar"/, /"Já assinei: conferir"/, /`Assinar · \$\{/, /Vendo se o módulo já está nesta máquina/];
+  const SO_DO_MONTADOR = [/texto: "Desligado"/, /"Abrir o módulo"/, /rotulo: "Instalar"/, /rotulo: "Ligar"/, /"Já assinei: conferir"/, /`Assinar · \$\{/, /Vendo se o módulo já está nesta máquina/];
   const MONTADOR = "src/renderer/modulos/cartao-do-modulo.ts";
   const VISTAS_EM = ["src/renderer/recursos/adicional-core.ts", "src/renderer/modulos/modulos-tema-core.ts", "src/renderer/modulos/modulos-sugestoes-core.ts", "src/renderer/modulos/modulos-cobrinha.ts", "src/renderer/lib/acesso-web-core.ts", "src/renderer/lib/controle-externo-core.ts", "src/renderer/lib/contas-claude-adicional-core.ts"];
   const ler = (rel) => readFileSync(path.join(raiz, rel), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");

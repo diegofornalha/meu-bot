@@ -176,7 +176,7 @@ test("o cartão da página Módulos: a oferta diz que o Pro a inclui, e cada ori
     assert.equal(v.selo.texto, "Ligado"); assert.match(v.linha, texto); assert.match(v.linha, /A linha de uso aparece embaixo de cada conversa desta máquina\.$/);
   }
   const falta = vistaDoAdicional(E({ liberado: true, peloPro: true, aVenda: null }), "fora", A, SL);
-  assert.equal(falta.selo.texto, "Falta instalar");
+  assert.equal(falta.selo.texto, "Desligado");
   assert.deepEqual(falta.acoes.map((a) => a.acao), ["instalar"], "quem tem o Pro instala o módulo uma vez em cada máquina");
   assert.match(falta.linha, /^Incluída no seu plano Pro\. Instale nesta máquina/);
 });

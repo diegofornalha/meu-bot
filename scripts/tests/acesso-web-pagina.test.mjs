@@ -135,7 +135,7 @@ test("o cartão: só para quem tem ou pode comprar; assinado, instala o módulo 
   assert.equal(cartaoAcessoWeb(estado({ liberado: false, ligado: false }), "fora"), null, "sem o adicional e fora de venda, não aparece");
   // Com o adicional e sem o módulo nesta máquina: o botão é Instalar, e o "Permitir acesso pela web" só vem depois.
   const falta = cartaoAcessoWeb(estado({ ligado: false }), "fora");
-  assert.deepEqual([falta.selo.texto, acoes(falta), falta.acoes[0].rotulo, falta.acoes[0].principal], ["Falta instalar", ["instalar"], "Instalar", true]);
+  assert.deepEqual([falta.selo.texto, acoes(falta), falta.acoes[0].rotulo, falta.acoes[0].principal], ["Desligado", ["instalar"], "Instalar", true]);
   assert.match(falta.linha, /Instale nesta máquina; depois é só permitir o acesso/);
   for (const m of ["lendo", "sem-resposta"]) assert.deepEqual(acoes(cartaoAcessoWeb(estado({ ligado: false }), m)), [], `${m}: sem a lista da máquina não oferece instalar nem permitir`);
   const parado = cartaoAcessoWeb(estado({ ligado: false }), moduloDoAcesso({ estado: { ligado: false } }));

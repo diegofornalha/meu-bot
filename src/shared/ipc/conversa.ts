@@ -122,7 +122,7 @@ export interface AnexosEstado {
 /**
  * Um adicional que segue o padrão do Tema pelo chat (src/shared/adicionais.ts; o primeiro é a Fila de mensagens), na
  * janela de uma máquina. O direito é da conta, e quem liga é o módulo dele nessa máquina: com os dois, o recurso roda
- * na janela; com o direito e sem o módulo, o cartão da página Módulos diz "Falta instalar"; sem o direito, mostra a
+ * na janela; com o direito e sem o módulo, o cartão da página Módulos diz "Desligado"; sem o direito, mostra a
  * oferta. O formato é o do estado dos anexos, e só o `ligado` quer dizer outra coisa.
  */
 export interface AdicionalEstado extends Omit<AnexosEstado, "ligado"> {

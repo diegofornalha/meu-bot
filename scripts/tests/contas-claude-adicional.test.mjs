@@ -116,7 +116,7 @@ test("o cartão de Módulos: a oferta; com o direito, o cartão do módulo (Inst
   for (const [o, texto] of [[{ incluido: true }, /super admin/], [{ peloPro: true }, /plano Pro/], [{ peloPro: true, peloTeste: true }, /teste grátis.*pausadas/], [{}, /Assinado/]]) {
     const tem = estado({ liberado: true, ligado: true, ...o });
     const falta = janela.cartaoMaisContas(tem, "fora");
-    assert.equal(falta.selo.texto, "Falta instalar"); assert.match(falta.linha, texto);
+    assert.equal(falta.selo.texto, "Desligado"); assert.match(falta.linha, texto);
     assert.match(falta.linha, /sem o módulo, as contas a mais ficam pausadas e a sua continua respondendo\.$/);
     assert.deepEqual(falta.acoes, [{ acao: "instalar", rotulo: "Instalar", principal: true }, GERENCIAR]);
     const desligado = janela.cartaoMaisContas(tem, ficha(false));

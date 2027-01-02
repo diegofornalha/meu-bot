@@ -16,6 +16,7 @@ type Selo = VistaDoCartao["selo"];
 type Botao = VistaDoCartao["acoes"][number];
 
 export const SELO_LIGADO: Selo = { texto: "Ligado", classe: "pill-on" };
+const DESLIGADO: Selo = { texto: "Desligado", classe: "" };
 export const ABRIR_MODULO = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
 const INSTALAR = { acao: "instalar", rotulo: "Instalar", principal: true } as const;
 /** A lista da máquina ainda não chegou, ou não veio. */
@@ -41,10 +42,12 @@ export interface PartesDoCartao<B> {
 /** O cartão de quem tem o direito: o módulo do adicional nesta máquina. */
 export function estadoDoModulo<B = Botao>(naMaquina: ModuloDoCartao, p: PartesDoCartao<B>): { selo: Selo; linha: string; acoes: (Botao | B)[] } {
   const { doRecurso = [], sempre = [] } = p, com = (frase: string): string => (frase === "" ? p.origem : `${p.origem} ${frase}`);
+  // Para quem usa são dois estados só, ligado ou desligado (decisão do dono em 1 jan 2027): fora da máquina também é
+  // desligado, e o botão diz como ligar (Instalar traz o módulo do GitHub; Ligar, o que já está na máquina).
   // O Instalar abre a prévia de Meus módulos com o repositório do adicional.
-  if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: com(p.falta), acoes: [INSTALAR, ...sempre] };
+  if (naMaquina === "fora") return { selo: DESLIGADO, linha: com(p.falta), acoes: [INSTALAR, ...sempre] };
   // Na máquina e sem ficha neste computador: vale o que ela disse. Não há o que abrir nem como ligar daqui.
-  if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: com(DESLIGADO_SEM_FICHA), acoes: [] };
+  if (naMaquina === "desligado-sem-ficha") return { selo: DESLIGADO, linha: com(DESLIGADO_SEM_FICHA), acoes: [] };
   if (typeof naMaquina === "string") {
     if (naMaquina === "ligado-sem-ficha" || p.sabia === true) return { selo: SELO_LIGADO, linha: com(p.ligado), acoes: [...doRecurso, ...sempre] };
     // Sem a lista da máquina, e sem o app saber dela: o cartão diz que não sabe.
