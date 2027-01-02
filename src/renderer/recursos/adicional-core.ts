@@ -8,13 +8,12 @@
  */
 import type { RegraDoAdicional } from "../../shared/adicionais.js";
 import type { AdicionalDoRecurso, AdicionalEstado } from "../../shared/ipc";
-import { DESLIGAR_MODULO, type VistaDoCartao } from "../lib/cartao-adicional.js";
-import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
-import { situacao } from "../modulos/modulos-ficha.js";
-import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
+import type { VistaDoCartao } from "../lib/cartao-adicional.js";
+import { estadoDoModulo, ofertaDoCartao, type ModuloDoCartao } from "../modulos/cartao-do-modulo.js";
+import { caminhoDoMarketplace } from "../modulos/modulos-oferta-core.js";
 
 /** O módulo do adicional nesta máquina, pela lista da página (shared/modulos-listagem.ts › moduloNaJanela). */
-export type ModuloDoAdicional = NaJanela<Parameters<typeof situacao>[0]>;
+export type ModuloDoAdicional = ModuloDoCartao;
 
 /**
  * O cartão. null = não aparece: ninguém aqui tem o adicional e ele não está à venda neste canal. O módulo na máquina
@@ -30,29 +29,10 @@ export function vistaDoAdicional(e: AdicionalEstado, naMaquina: ModuloDoAdiciona
       : e.peloTeste === true ? `Incluíd${a.genero} no seu teste grátis.`
       : e.pelaMaquina === true ? `Liberad${a.genero} pela licença desta máquina.`
       : `Assinad${a.genero} na sua conta.`;
-    const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
-    // O Instalar abre a prévia de Meus módulos com o repositório do adicional (o `repo` da regra dele).
-    if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} ${a.falta}`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
-    // Na máquina e sem ficha neste computador: vale o que ela disse. Não há o que abrir nem como ligar daqui.
-    if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} ${DESLIGADO_SEM_FICHA}`, acoes: [], caminho };
-    if (typeof naMaquina === "string") {
-      // Sem a lista da máquina, vale o que o app já sabia dela; o que ele não sabe, diz que não sabe.
-      if (naMaquina === "ligado-sem-ficha" || e.ligado) return { selo: { texto: "Ligado", classe: "pill-on" }, linha: `${origem} ${a.ligado}`, acoes: [], caminho };
-      return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
-    }
-    return naMaquina.estado.ligado
-      ? { selo: situacao(naMaquina), linha: `${origem} ${a.ligado}`, acoes: [DESLIGAR_MODULO, abrir], caminho }
-      : { selo: situacao(naMaquina), linha: `${origem} ${a.desligado}`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }, abrir], caminho };
+    return { ...estadoDoModulo(naMaquina, { origem, falta: a.falta, ligado: a.ligado, desligado: a.desligado, sabia: e.ligado }), caminho };
   }
   if (e.aVenda === null) return null;
-  const p = reais(e.aVenda.centavos), selo = { texto: `${p}/mês`, classe: "" as const };
-  if (!e.logado) return { selo, linha: "Entre na sua conta meu-bot para assinar.", acoes: [{ acao: "marketplace", rotulo: "Ver no Marketplace", principal: true }], caminho };
-  return {
-    selo,
-    linha: `${a.venda} São ${p} por mês, à parte do plano (${regra.pro === true ? `o Pro também ${a.genero} inclui` : "o Pro não inclui"}). O pagamento abre no navegador; assinou, é só instalar aqui.`,
-    acoes: [{ acao: "assinar", rotulo: `Assinar · ${p}/mês`, principal: true }, { acao: "conferir", rotulo: "Já assinei: conferir", principal: false }],
-    caminho,
-  };
+  return { ...ofertaDoCartao(e, e.aVenda.centavos, (p) => `${a.venda} São ${p} por mês, à parte do plano (${regra.pro === true ? `o Pro também ${a.genero} inclui` : "o Pro não inclui"}). O pagamento abre no navegador; assinou, é só instalar aqui.`), caminho };
 }
 
 /**

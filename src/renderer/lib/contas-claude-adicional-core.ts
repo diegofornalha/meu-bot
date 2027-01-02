@@ -4,9 +4,8 @@
  */
 import type { ContasClaudeView, MaisContasEstado } from "../../shared/ipc";
 import { SLUG_CONTAS_CLAUDE, vereditoDaNovaConta } from "../../shared/contas-claude-adicional.js";
-import { DESLIGAR_MODULO, type VistaDoCartao } from "./cartao-adicional.js";
-import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
-import { situacao } from "../modulos/modulos-ficha.js";
+import type { VistaDoCartao } from "./cartao-adicional.js";
+import { estadoDoModulo, ofertaDoCartao, type ModuloDoCartao } from "../modulos/cartao-do-modulo.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
 export const DESCRICAO_MAIS_CONTAS = "Entre com mais de uma conta do Claude e o agente alterna entre elas sozinho quando uma chega ao limite.";
@@ -14,7 +13,7 @@ export const DESCRICAO_MAIS_CONTAS = "Entre com mais de uma conta do Claude e o 
 export const soComAsMaisContas = (e: MaisContasEstado | null): boolean => e !== null && !e.liberado && e.aVenda !== null;
 
 /** O módulo nesta máquina, pela lista da página (shared/modulos-listagem.ts › moduloNaJanela). */
-export type ModuloDasMaisContas = NaJanela<Parameters<typeof situacao>[0]>;
+export type ModuloDasMaisContas = ModuloDoCartao;
 
 /**
  * O cartão "Mais contas do Claude" da página Módulos (bloco Adicionais). Fora de venda neste canal não há trava nem
@@ -31,23 +30,15 @@ export function cartaoMaisContas(e: MaisContasEstado, naMaquina: ModuloDasMaisCo
     : e.peloPro ? "Incluído no seu plano Pro." : "Assinado na sua conta.";
   if (e.aVenda === null) return { selo: { texto: "Liberado", classe: "pill-on" }, linha: e.liberado ? origem : "Por enquanto, liberado para todos.", acoes: [gerenciar], caminho };
   if (e.liberado) {
-    const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
-    if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} Instale nesta máquina para usar mais de uma conta nela; sem o módulo, as contas a mais ficam pausadas e a sua continua respondendo.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }, gerenciar], caminho };
-    if (naMaquina === "lendo" || naMaquina === "sem-resposta") return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [gerenciar], caminho };
-    // Na máquina e sem ficha neste computador: vale o que ela disse. Desligado, daqui não dá para ligar.
-    if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} ${DESLIGADO_SEM_FICHA}`, acoes: [], caminho };
-    if (naMaquina === "ligado-sem-ficha") return { selo: { texto: "Ligado", classe: "pill-on" }, linha: origem, acoes: [gerenciar], caminho };
-    if (!naMaquina.estado.ligado) return { selo: situacao(naMaquina), linha: `${origem} Ligue o módulo para as contas a mais voltarem ao rodízio desta máquina.`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }, gerenciar, abrir], caminho };
-    return { selo: situacao(naMaquina), linha: origem, acoes: [gerenciar, DESLIGAR_MODULO, abrir], caminho };
+    return {
+      ...estadoDoModulo(naMaquina, {
+        origem, ligado: "", sempre: [gerenciar],
+        falta: "Instale nesta máquina para usar mais de uma conta nela; sem o módulo, as contas a mais ficam pausadas e a sua continua respondendo.",
+        desligado: "Ligue o módulo para as contas a mais voltarem ao rodízio desta máquina.",
+      }), caminho,
+    };
   }
-  const p = reais(e.aVenda.centavos), selo = { texto: `${p}/mês`, classe: "" as const };
-  if (!e.logado) return { selo, linha: "Entre na sua conta meu-bot para assinar.", acoes: [{ acao: "marketplace", rotulo: "Ver no Marketplace", principal: true }], caminho };
-  return {
-    selo,
-    linha: `No plano gratuito você usa só a sua conta. Mais de uma é um adicional de ${p} por mês (o Pro também o libera). O pagamento abre no navegador; assinou, é só instalar aqui.`,
-    acoes: [{ acao: "assinar", rotulo: `Assinar · ${p}/mês`, principal: true }, { acao: "conferir", rotulo: "Já assinei: conferir", principal: false }, gerenciar],
-    caminho,
-  };
+  return { ...ofertaDoCartao(e, e.aVenda.centavos, (p) => `No plano gratuito você usa só a sua conta. Mais de uma é um adicional de ${p} por mês (o Pro também o libera). O pagamento abre no navegador; assinou, é só instalar aqui.`, [gerenciar]), caminho };
 }
 
 /**
