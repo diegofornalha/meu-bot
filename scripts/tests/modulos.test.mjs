@@ -215,8 +215,8 @@ test("ficha do módulo (renderer): selo, tempo e passos pelo estado", async () =
   const base = { versao: "1.0.0", desatualizado: false, testar: "testar.sh", teste: null, credenciais: [{ chave: "K" }], estado: { ligado: false, versao: null, preenchidas: [], opcoes: {} } };
   assert.equal(situacao(base).texto, "Desligado");
   const ligado = { ...base, estado: { ...base.estado, ligado: true, versao: "1.0.0", preenchidas: ["K"] } };
-  assert.equal(situacao(ligado).texto, "Ligado · não testado");
-  assert.equal(situacao({ ...ligado, teste: { ok: true, em: "", ferramentas: [], erro: null } }).texto, "Conectado");
+  assert.deepEqual(situacao(ligado), { texto: "Ligado", classe: "pill-on" }, "sem teste feito também é ligado");
+  assert.equal(situacao({ ...ligado, teste: { ok: true, em: "", ferramentas: [], erro: null } }).texto, "Ligado");
   assert.equal(situacao({ ...ligado, teste: { ok: false, em: "", ferramentas: [], erro: "x" } }).classe, "pill-off");
   assert.equal(situacao({ ...ligado, desatualizado: true, versao: "1.1.0" }).texto, "Atualização disponível (1.1.0)");
   assert.equal(tempoDesde("2026-11-17T10:00:00Z", Date.parse("2026-11-17T13:00:00Z")), "há 3 h");

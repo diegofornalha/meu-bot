@@ -17,7 +17,7 @@ const { cartaoCobrinha } = await import("../../dist/renderer/modulos/modulos-cob
 const { vistaDoAdicional, comConfigurar } = await import("../../dist/renderer/recursos/adicional-core.js");
 const { cartaoControleExterno } = await import("../../dist/renderer/lib/controle-externo-core.js");
 const { cartaoMaisContas } = await import("../../dist/renderer/lib/contas-claude-adicional-core.js");
-const { acoesDoImportado, ligaDireto, situacao } = await import("../../dist/renderer/modulos/modulos-ficha.js");
+const { acoesDoItem, ligaDireto, situacao } = await import("../../dist/renderer/modulos/modulos-ficha.js");
 
 /* ---------- os estados do módulo na máquina da janela (shared/modulos-listagem.ts › NaJanela) ---------- */
 const ficha = (patch) => ({ id: "x", versao: "1.0.0", estado: { ligado: true }, desatualizado: false, testar: null, teste: null, ...patch });
@@ -78,7 +78,7 @@ const SEM_MODULO_AINDA = {
   cartaoMaisContas: (conta) => ESTADOS.map(([, naMaquina]) => cartaoMaisContas({ ...conta, peloPro: false, pedeModulo: false, aVenda: null }, naMaquina)),
 };
 
-const SELO_LIGADO = /^(Ligado|Conectado|Falhou no teste|Atualização disponível)/;
+const SELO_LIGADO = /^(Ligado$|Falhou no teste$|Atualização disponível)/;
 const acoesDe = (v, acao) => v.acoes.filter((x) => x.acao === acao);
 const LIGAR = new Set(["ligar", "ligar-modulo"]);
 /** Toda combinação, com um nome que diz qual quebrou. */
@@ -197,22 +197,26 @@ test("a página desliga pelo cartão pelo mesmo caminho da ficha, com a confirma
   assert.equal(pagina.split('if (saindo) item.append(el("span", "hint", "Desligando na máquina…"))').length - 1, 1);
 });
 
-test("Meus módulos: o módulo importado segue a mesma regra, com Atualizar e Remover depois do interruptor", () => {
-  for (const [nome, m] of [...LIGADOS, DESLIGADO]) {
-    const acoes = acoesDoImportado(m), selo = situacao(m).texto;
-    assert.deepEqual(acoes.slice(1).map((x) => x.rotulo), ["Atualizar", "Remover"], nome);
+test("o módulo de um produto e o importado seguem a mesma regra; o importado tem ainda Atualizar e Remover", () => {
+  for (const importado of [true, false]) for (const [nome, m] of [...LIGADOS, DESLIGADO]) {
+    const acoes = acoesDoItem(m, importado), selo = situacao(m).texto;
+    assert.deepEqual(acoes.slice(1).map((x) => x.rotulo), importado ? ["Atualizar", "Remover"] : [], nome);
     if (m.estado.ligado) { assert.deepEqual(acoes[0], DESLIGAR_MODULO, `${nome}: selo ${selo} sem Desligar`); assert.notEqual(selo, "Desligado"); }
     else { assert.deepEqual(acoes[0], { acao: "ligar", rotulo: "Ligar", principal: true }, nome); assert.equal(selo, "Desligado"); }
     assert.equal(acoes.filter((x) => x.rotulo === "Desligar" || x.rotulo === "Ligar").length, 1, `${nome}: um interruptor só`);
   }
   // A página desenha os botões a partir desta lista: um botão escrito à mão ao lado dela fugiria da regra.
   const pagina = readFileSync(path.join(raiz, "src/renderer/modulos/modulos-page.ts"), "utf8");
-  const bloco = pagina.slice(pagina.indexOf("function blocoMeus("), pagina.indexOf("/* ---------- peças ---------- */"));
-  assert.match(bloco, /for \(const x of acoesDoImportado\(m\)\)/);
-  assert.equal(bloco.includes('btn("Atualizar"') || bloco.includes('btn("Remover"') || bloco.includes('btn("Desligar"') || bloco.includes('btn("Ligar"'), false, "botão do item escrito fora de acoesDoImportado");
+  const trecho = (de, ate) => { const i = pagina.indexOf(de), f = pagina.indexOf(ate, i + 1); assert.ok(i >= 0 && f > i, `não achei ${de}`); return pagina.slice(i, f); };
+  assert.match(trecho("function itemDoModulo(", "function blocoMeus("), /for \(const x of acoesDoItem\(m, importado\)\)/);
+  // Os dois blocos que listam módulos passam pelo mesmo item: o do produto só tinha o cartão, e "Conectado" não tinha Desligar.
+  for (const [nome, bloco] of [["Meus módulos", trecho("function blocoMeus(", "/* ---------- peças ---------- */")], ["o bloco do produto", trecho("function blocoDoProduto(", "function render(")]])
+    assert.match(bloco, /for \(const m of l\.modulos\) grade\.append\(itemDoModulo\(m, l\)\);/, `${nome} não usa itemDoModulo`);
+  assert.equal((pagina.match(/cartaoDaLista\(/g) ?? []).length, 2, "cartaoDaLista desenhado fora de itemDoModulo: o módulo fica sem o interruptor");
+  for (const r of ["Atualizar", "Remover", "Ligar"]) assert.equal(trecho("function itemDoModulo(", "/* ---------- peças ---------- */").includes(`btn("${r}"`), false, "botão do item escrito fora de acoesDoItem");
 });
 
-test("Meus módulos: o Ligar liga direto só quando a ficha deixaria; senão abre a ficha, que diz o que falta", () => {
+test("na lista, o Ligar liga direto só quando a ficha deixaria; senão abre a ficha, que diz o que falta", () => {
   const m = { estado: { ligado: false, preenchidas: ["CHAVE"] }, credenciais: [{ chave: "CHAVE", rotulo: "Chave" }], indisponivel: null };
   const l = { liberado: true, erroMaquina: null };
   assert.equal(ligaDireto(m, l, true), true);

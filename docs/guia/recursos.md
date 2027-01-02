@@ -58,8 +58,10 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
   entrou junto, e vale por máquina: desligado, as contas a mais dali ficam pausadas, esteja
   ele à venda ou não; só na máquina do root, cujas contas atendem os outros usuários, ele segue "Liberado". **Os itens de "Meus módulos" seguem a mesma
   regra** (pedido do dono em 1 jan 2027: "o que tem botão de ligado precisa ter botão de desligado"): embaixo do
-  cartão do módulo importado vêm Desligar ou Ligar, e depois Atualizar e Remover (`acoesDoImportado`). O Ligar dali
+  cartão do módulo importado vêm Desligar ou Ligar, e depois Atualizar e Remover (`acoesDoItem`). O Ligar dali
   liga direto só quando a ficha deixaria (`ligaDireto`); faltando uma credencial, ele abre a ficha, que diz o que falta.
+  O módulo que vem com um **produto** (o Claude Code do Compartilhado, os do Vídeos) passa pelo mesmo item
+  (`itemDoModulo`, `src/renderer/modulos/modulos-page.ts`), só com o interruptor: quem o traz e atualiza é o produto.
 - **Instalar usa o git deste computador**: a prévia de Meus módulos baixa o repositório do GitHub com o git de quem
   está no app (`src/main/modulos/modulos-repos.ts`) e leva o módulo à máquina. Sem o git (no Windows, o Git for
   Windows; no Mac, as ferramentas de linha de comando) ou sem rede até o GitHub, a prévia diz o que faltou, e o

@@ -651,7 +651,7 @@ da faixa a partir de 860 px.
 - **O padrão**, que já era o do Tema pelo chat e o das Sugestões: o código do recurso fica no app; o que a pessoa
   instala é um módulo de repositório sem página nem serviço. O cartão começa em "Instalar" (`instalarDe`, a prévia de
   "Meus módulos"); instalado, o módulo aparece em "Meus módulos", com Desligar (ou Ligar), Atualizar e Remover, os
-  mesmos Desligar e Ligar da ficha dele (`acoesDoImportado`, `src/renderer/modulos/modulos-ficha.ts`, desde 1 jan
+  mesmos Desligar e Ligar da ficha dele (`acoesDoItem`, `src/renderer/modulos/modulos-ficha.ts`, desde 1 jan
   2027); e só com o módulo ligado o cartão mostra o botão do recurso.
 - **A cobrinha, o Inspector e o Acesso pela web** entraram nele com uma tabela só, `MODULOS_DO_APP`
   (`src/shared/modulos-do-app.ts`). O main anota em que máquina cada módulo está ligado
