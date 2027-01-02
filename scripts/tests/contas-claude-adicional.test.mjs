@@ -40,23 +40,37 @@ test("adicionar: a primeira é livre; a segunda pede o adicional só onde ele es
 
 test("acabou o teste: pausa só as que entraram pelo plano, e sempre sobra uma", () => {
   const extra = conta("c-1", { ordem: 1, doPlano: true }), outra = conta("c-2", { ordem: 2, doPlano: true }), antiga = conta("c-3", { ordem: 3 });
-  assert.deepEqual(regra.pausasDevidas([conta("padrao"), extra, outra, antiga], false), ["c-1", "c-2"], "as de antes da venda ficam");
-  assert.deepEqual(regra.pausasDevidas([conta("padrao"), extra], true), [], "assinou: voltam");
-  assert.deepEqual(regra.pausasDevidas([conta("padrao", { logada: false }), outra, extra], false), ["c-2"], "sem o login da máquina, a mais antiga continua");
-  assert.deepEqual(regra.pausasDevidas([ADMIN, extra], false), [], "a conta do admin não conta como a da pessoa");
+  assert.deepEqual(regra.pausasDevidas([conta("padrao"), extra, outra, antiga], "plano"), ["c-1", "c-2"], "as de antes da venda ficam");
+  assert.deepEqual(regra.pausasDevidas([conta("padrao"), extra], null), [], "assinou: voltam");
+  assert.deepEqual(regra.pausasDevidas([conta("padrao", { logada: false }), outra, extra], "plano"), ["c-2"], "sem o login da máquina, a mais antiga continua");
+  assert.deepEqual(regra.pausasDevidas([ADMIN, extra], "plano"), [], "a conta do admin não conta como a da pessoa");
+  // O módulo desligado pausa todas as contas a mais, entradas pelo plano ou não; sobra a da pessoa.
+  const modulo = (...c) => regra.pausasDevidas(c, "modulo");
+  assert.deepEqual(modulo(conta("padrao"), extra, outra, antiga), ["c-1", "c-2", "c-3"], "a do login da máquina fica");
+  assert.deepEqual(modulo(ADMIN, conta("padrao", { logada: false }), outra, extra, antiga), ["c-2", "c-1"], "sem ela, fica a que não entrou pelo plano");
+  assert.deepEqual(modulo({ ...antiga, ativa: false }, extra, outra), ["c-3", "c-2"], "a que a pessoa desligou não é a que sobra");
+  assert.deepEqual(modulo(conta("c-1", { logada: false }), conta("c-2", { logada: false })), [], "ninguém logado: nada a pausar");
+  assert.deepEqual(modulo(conta("padrao")), []);
   assert.equal(regra.pausasEmDia([{ ...extra, pausada: true }], ["c-1"]), true);
   assert.equal(regra.pausasEmDia([extra], ["c-1"]), false);
 });
 
-test("na máquina: a conta pausada sai do rodízio, guarda o login e volta; a que não é do plano não se pausa", (t) => {
+test("na máquina: a conta pausada sai do rodízio, guarda o login e volta; e no registro do root só as do plano se pausam", (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "meu-bot-mais-contas-")); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const claudeHome = path.join(home, ".claude"); fs.mkdirSync(claudeHome, { recursive: true });
   fs.writeFileSync(path.join(home, ".claude.json"), "{}");
-  const abrir = () => contasClaude.abrir({ base: path.join(home, "base"), claudeHome, claudeJson: path.join(home, ".claude.json"), agora: () => 1_800_000_000, temCredencial: () => false });
+  const abrir = (atendeOutros = false) => contasClaude.abrir({ atendeOutros, base: path.join(home, "base"), claudeHome, claudeJson: path.join(home, ".claude.json"), agora: () => 1_800_000_000, temCredencial: () => false });
   const reg = abrir();
   const logar = (c) => { const f = path.join(c.home, ".claude.json"); fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, "utf8")), oauthAccount: { emailAddress: "x@y.z" } })); };
   const extra = reg.criar("Extra", { doPlano: true }), antiga = reg.criar("Antiga"); logar(extra); logar(antiga);
-  assert.equal(reg.pausar([extra.id, antiga.id]), 1);
+  // No root, as contas respondem por todos os usuários da máquina: o módulo não manda nelas, e a máquina diz isso.
+  const root = abrir(true);
+  assert.equal(root.pausar([antiga.id]), 0); assert.equal(root.listar().pausaPeloModulo, undefined); assert.equal(abrir().listar().pausaPeloModulo, true);
+  // Na máquina da pessoa, qualquer conta a mais se pausa e volta; a do login da máquina, nunca.
+  assert.equal(abrir().pausar(["padrao", extra.id, antiga.id]), 2);
+  assert.deepEqual(abrir().listar().contas.filter((c) => c.pausada).map((c) => c.id).sort(), [extra.id, antiga.id].sort(), "vale depois de reabrir");
+  assert.equal(abrir().escolher(), null);
+  assert.equal(abrir().pausar([extra.id]), 1);
   const lida = abrir().listar().contas.find((c) => c.id === extra.id);
   assert.deepEqual([lida.pausada, lida.ativa, lida.logada], [true, true, true], "vale depois de reabrir, com o login guardado");
   assert.equal(abrir().escolher().id, antiga.id);
@@ -82,36 +96,43 @@ test("a rota: PUT pausadas pausa pelos ids, um corpo inválido não pausa nada, 
   assert.equal(extra.doPlano, true); assert.equal(livre.doPlano, undefined);
   const pausadas = (r) => { assert.equal(r.status, 200); return r.contas.filter((c) => c.pausada).map((c) => c.id); };
   const aud = () => { const f = path.join(home, ".local", "share", "meu-bot", "auditoria.jsonl"); return fs.existsSync(f) ? (fs.readFileSync(f, "utf8").match(/conta-claude\.plano/g) ?? []).length : 0; };
-  for (const corpo of [{}, { ids: extra.id }, { ids: [livre.id] }]) assert.deepEqual(pausadas(await pedir("PUT", "/pausadas", corpo)), []);
+  for (const corpo of [{}, { ids: extra.id }, { ids: ["padrao"] }]) assert.deepEqual(pausadas(await pedir("PUT", "/pausadas", corpo)), []);
   assert.equal(aud(), 0, "sem mudança, nada na auditoria");
-  assert.deepEqual(pausadas(await pedir("PUT", "/pausadas", { ids: [extra.id, livre.id] })), [extra.id]);
+  assert.deepEqual(pausadas(await pedir("PUT", "/pausadas", { ids: [extra.id, livre.id] })).sort(), [extra.id, livre.id].sort());
   assert.notEqual((await pedir("PUT", "/pausadas", { ids: [] }, "ag")).status, 200, "o agente não solta as contas");
-  assert.deepEqual(pausadas(await pedir("GET", "")), [extra.id]);
+  assert.deepEqual(pausadas(await pedir("GET", "")).sort(), [extra.id, livre.id].sort()); assert.equal((await pedir("GET", "")).pausaPeloModulo, true);
   assert.deepEqual(pausadas(await pedir("PUT", "/pausadas", { ids: [] })), []);
   // A auditoria é gravada por um processo à parte (auditoria.py), sem segurar a resposta: espera ela chegar ao disco.
   for (let i = 0; aud() < 2 && i < 200; i++) await pausa(50);
   assert.equal(aud(), 2);
 });
 
-const estado = (o = {}) => ({ liberado: false, ligado: false, incluido: false, peloPro: false, logado: true, aVenda: { rotulo: "Mais contas do Claude", centavos: 9700, slug: "mais-contas-do-claude" }, ...o });
+const estado = (o = {}) => ({ pedeModulo: true, liberado: false, ligado: false, incluido: false, peloPro: false, logado: true, aVenda: { rotulo: "Mais contas do Claude", centavos: 9700, slug: "mais-contas-do-claude" }, ...o });
 const acoes = (v) => v.acoes.map((a) => a.acao);
 
 /** O módulo do Mais contas como a página o vê nesta máquina (sem teste nem página: só liga e desliga). */
 const ficha = (ligado) => ({ id: "contas-claude", rotulo: "Mais contas do Claude", testar: null, desatualizado: false, estado: { ligado, teste: null } });
 const GERENCIAR = { acao: "configurar", rotulo: "Gerenciar contas", principal: false }, ABRIR = { acao: "abrir", rotulo: "Abrir o módulo", principal: false }, DESLIGAR = { acao: "desligar-modulo", rotulo: "Desligar", principal: false };
 
-test("o cartão de Módulos: a oferta; com o direito, o cartão do módulo (Instalar, Ligar, Desligar); e livre antes da venda", () => {
+test("o cartão de Módulos: a oferta; com o direito, o cartão do módulo (Instalar, Ligar, Desligar); também antes da venda", () => {
   const oferta = janela.cartaoMaisContas(estado(), "fora");
   assert.equal(oferta.selo.texto, "R$ 97/mês"); assert.deepEqual(acoes(oferta), ["assinar", "conferir", "configurar"]);
   assert.match(oferta.linha, /assinou, é só instalar aqui\.$/);
   assert.match(oferta.caminho, /mais-contas-do-claude/);
   assert.deepEqual(acoes(janela.cartaoMaisContas(estado({ logado: false }), "fora")), ["marketplace"]);
   assert.deepEqual(janela.cartaoMaisContas(estado(), ficha(true)), oferta, "sem o direito, o módulo ligado não muda a oferta");
-  // Fora de venda neste canal não há trava nem módulo: liberado, com ou sem o direito, em qualquer estado do módulo.
-  for (const naMaquina of ["fora", ficha(true), ficha(false), "lendo"]) {
-    const antes = janela.cartaoMaisContas(estado({ aVenda: null }), naMaquina);
-    assert.equal(antes.selo.texto, "Liberado"); assert.deepEqual(antes.acoes, [GERENCIAR]); assert.match(antes.linha, /liberado para todos/);
-    assert.match(janela.cartaoMaisContas(estado({ aVenda: null, liberado: true, incluido: true }), naMaquina).linha, /super admin/);
+  // Fora de venda é de todos, e o cartão é o do módulo, com ou sem o direito: liga e desliga como os outros.
+  for (const o of [{}, { liberado: true, incluido: true }]) {
+    const sem = estado({ aVenda: null, ...o }), rotulos = (n) => [janela.cartaoMaisContas(sem, n).selo.texto, ...janela.cartaoMaisContas(sem, n).acoes.map((x) => x.rotulo)];
+    assert.deepEqual(rotulos("fora"), ["Desligado", "Instalar", "Gerenciar contas"]);
+    assert.deepEqual(rotulos(ficha(true)), ["Ligado", "Gerenciar contas", "Desligar", "Abrir o módulo"]);
+    assert.deepEqual(rotulos(ficha(false)), ["Desligado", "Ligar", "Gerenciar contas", "Abrir o módulo"]);
+    assert.match(janela.cartaoMaisContas(sem, ficha(true)).linha, o.liberado ? /super admin/ : /liberado para todos/);
+  }
+  // Onde o módulo não manda nas contas (o root, ou o backend de antes): liberado, só com o caminho da lista.
+  for (const n of ["fora", ficha(true), ficha(false), "lendo"]) for (const aVenda of [null, estado().aVenda]) {
+    const v = janela.cartaoMaisContas(estado({ pedeModulo: false, liberado: true, incluido: true, aVenda }), n);
+    assert.equal(v.selo.texto, "Liberado"); assert.deepEqual(v.acoes, [GERENCIAR]);
   }
   for (const [o, texto] of [[{ incluido: true }, /super admin/], [{ peloPro: true }, /plano Pro/], [{ peloPro: true, peloTeste: true }, /teste grátis.*pausadas/], [{}, /Assinado/]]) {
     const tem = estado({ liberado: true, ligado: true, ...o });
@@ -137,7 +158,7 @@ test("a lista de contas: a oferta no lugar do botão, o aviso no teste, e as pau
   const uma = v(conta("padrao"));
   assert.match(janela.adicionarNaLista(estado(), uma, false, true).oferta.botao, /R\$ 97\/mês/);
   assert.match(janela.adicionarNaLista(estado(), uma, false, false).oferta.botao, /R\$ 97\/mês/, "sem o direito, a oferta é a da assinatura, com ou sem o módulo");
-  for (const [e, lista, comp] of [[null, uma, false], [estado({ aVenda: null }), uma, false], [estado({ liberado: true, peloPro: true }), uma, false], [estado(), uma, true], [estado(), v(conta("padrao", { logada: false })), false]]) {
+  for (const [e, lista, comp] of [[null, uma, false], [estado({ aVenda: null }), uma, false], [estado({ aVenda: null, pedeModulo: false }), uma, false], [estado({ liberado: true, peloPro: true }), uma, false], [estado(), uma, true], [estado(), v(conta("padrao", { logada: false })), false]]) {
     assert.deepEqual(janela.adicionarNaLista(e, lista, comp, true), { oferta: null, aviso: null });
   }
   const teste = janela.adicionarNaLista(estado({ liberado: true, peloPro: true, peloTeste: true }), uma, false, true);
@@ -149,11 +170,13 @@ test("a lista de contas: a oferta no lugar do botão, o aviso no teste, e as pau
   // Com o direito e sem o módulo ligado nesta máquina: a lista manda instalar, em vez de oferecer o que a pessoa já tem.
   const tem = estado({ liberado: true, peloPro: true });
   const semModulo = janela.adicionarNaLista(tem, uma, false, false).oferta;
-  assert.deepEqual([semModulo.titulo, semModulo.botao], ["Falta instalar o Mais contas do Claude", "Abrir Módulos"]);
-  assert.match(semModulo.texto, /instale o módulo dele na página Módulos\.$/);
+  assert.deepEqual([semModulo.titulo, semModulo.botao], ["O Mais contas do Claude está desligado", "Abrir Módulos"]);
+  assert.match(semModulo.texto, /instale ou ligue o módulo Mais contas do Claude na página Módulos\.$/);
   const comPausada = janela.adicionarNaLista(tem, v(conta("padrao"), pausada), false, false).oferta;
   assert.equal(comPausada.titulo, "1 conta pausada"); assert.match(comPausada.texto, /não está ligado nesta máquina\. Ela volta sozinha quando você instalar ou ligar o módulo/);
   assert.doesNotMatch(comPausada.texto + comPausada.botao, /assinar|R\$/);
+  assert.equal(janela.adicionarNaLista(estado({ aVenda: null }), uma, false, false).oferta.botao, "Abrir Módulos", "fora de venda também pede o módulo");
+  assert.equal(janela.adicionarNaLista({ ...tem, pedeModulo: false }, uma, false, false).oferta, null, "no root, o botão de adicionar continua");
   // Primeira conta da pessoa, ou o Compartilhado: nada a dizer, com ou sem o módulo.
   assert.deepEqual(janela.adicionarNaLista(tem, v(conta("padrao", { logada: false })), false, false), { oferta: null, aviso: null });
   assert.deepEqual(janela.adicionarNaLista(tem, uma, true, false), { oferta: null, aviso: null });
@@ -189,7 +212,7 @@ function montarMain(t, o = {}) {
     "../conta/conta": { atualizarConta: async () => {}, contaView: () => ({ conta: { licenca: { semPrazo: e.superAdmin } } }), papelConfirmado: async () => (e.rede ? { email: "x", admin: null } : null) },
     "../licenca/acesso": { assertAcesso: async () => { throw new Error("sem acesso"); } },
     "../licenca/licenca-maquina": { lerLicenca: async () => null, licencaDaConta: () => null },
-    "../maquina/backend": { pausarContasClaude: async (host, ids) => { e.pausas.push([host, [...ids]]); return { contas: [], limiares: {}, atual: null, proximaEm: null, pausadas: [...ids] }; } },
+    "../maquina/backend": { fetchContasClaude: async () => e.lista ?? null, pausarContasClaude: async (host, ids) => { e.pausas.push([host, [...ids]]); return { contas: [], limiares: {}, atual: null, proximaEm: null, pausadas: [...ids] }; } },
     "../maquina/localBackend": { LOCAL_HOST: "local" },
     "../maquina/tunnel": { log: (l) => { e.logs.push(l); } },
     "../modulos/modulos": { modulosLigados: async (host, ids) => { e.perguntas++; return e.maquina === null ? null : Object.fromEntries(ids.map((id) => [id, e.maquina])); } },
@@ -202,7 +225,7 @@ function montarMain(t, o = {}) {
   t.after(() => { Module._load = carregar; delete require.cache[alvo]; });
   return { e, m };
 }
-const listaDe = (...contas) => ({ contas, limiares: { sessao: 90, semanal: 90 }, atual: "padrao", proximaEm: null });
+const listaDe = (...contas) => ({ pausaPeloModulo: true, contas, limiares: { sessao: 90, semanal: 90 }, atual: "padrao", proximaEm: null });
 const DUAS = () => listaDe(conta("padrao"), conta("c-1", { doPlano: true, ordem: 2 }));
 
 test("o main, com o direito: o módulo anotado vale sem ir à máquina; anotado como fora, só pausa com a máquina dizendo agora que ele não está ligado", async (t) => {
@@ -230,17 +253,40 @@ test("o main, com o direito: o módulo anotado vale sem ir à máquina; anotado 
   assert.deepEqual(e.pausas, [["vps", []]]); assert.match(e.logs.join("\n"), /contas a mais de volta em vps/);
 });
 
-test("o main: sem rede, fora de venda, no app que não pede o módulo ou sem conta do plano, a falta do módulo não pausa ninguém", async (t) => {
-  for (const [nome, o] of [["sem rede", { rede: false }], ["fora de venda", { aVenda: false }], ["o app de administração", { caps: { chat: false, maquinaFixa: null, paginaUnica: null, semPaginas: [] } }], ["o Compartilhado", { caps: { chat: true, maquinaFixa: "ccc", paginaUnica: null, semPaginas: [] } }]]) {
-    const { e, m } = montarMain(t, o), v = DUAS();
-    assert.equal(await m.ajustarAoPlano("vps", v), v, nome); assert.deepEqual(e.pausas, [], nome);
+test("o main: o módulo desligado vale à venda ou não, com ou sem conta do plano; e não manda no root, no Compartilhado nem no app de administração", async (t) => {
+  const antigas = () => listaDe(conta("padrao"), conta("c-1", { ordem: 2 }));
+  // Fora de venda, sem rede, e com a conta de antes da venda: desligado é desligado.
+  for (const [nome, o] of [["fora de venda", { aVenda: false }], ["fora de venda, sem o direito", { aVenda: false, superAdmin: false }], ["sem rede", { rede: false }], ["à venda, com o direito", {}]]) {
+    const { e, m } = montarMain(t, o);
+    await m.ajustarAoPlano("vps", antigas());
+    assert.deepEqual([e.perguntas, e.pausas], [1, [["vps", ["c-1"]]]], nome); assert.match(e.logs.join("\n"), /o módulo não está ligado na máquina/, nome);
   }
-  const { e, m } = montarMain(t), v = listaDe(conta("padrao"), conta("c-1", { ordem: 2 }));
-  assert.equal(await m.ajustarAoPlano("vps", v), v, "a conta de antes da venda nunca se pausa"); assert.deepEqual([e.perguntas, e.pausas], [0, []]);
-  // Sem o direito, a pausa é a de sempre (o plano acabou), e a máquina não é perguntada do módulo.
+  // Ligou: voltam todas.
+  const volta = montarMain(t, { anotado: true, aVenda: false, superAdmin: false });
+  await volta.m.ajustarAoPlano("vps", listaDe(conta("padrao"), conta("c-1", { ordem: 2, pausada: true })));
+  assert.deepEqual(volta.e.pausas, [["vps", []]]);
+  // Uma conta só: nada a fazer, e a máquina nem é perguntada.
+  const so = montarMain(t), umaSo = listaDe(conta("padrao")); assert.equal(await so.m.ajustarAoPlano("vps", umaSo), umaSo); assert.equal(so.e.perguntas, 0);
+  // Quem fica de fora: o root e o backend de antes (sem `pausaPeloModulo`), o Compartilhado e o app de administração.
+  const caps = (x) => ({ caps: { chat: true, maquinaFixa: null, paginaUnica: null, semPaginas: [], ...x } });
+  for (const [nome, o, v] of [["o root", {}, { ...antigas(), pausaPeloModulo: undefined }], ["o Compartilhado", caps({ maquinaFixa: "ccc" }), antigas()], ["o app de administração", caps({ chat: false }), antigas()]]) {
+    const { e, m } = montarMain(t, { ...o, lista: v });
+    assert.equal(await m.ajustarAoPlano("vps", v), v, nome); assert.deepEqual([e.perguntas, e.pausas], [0, []], nome);
+    assert.equal((await m.estadoDasMaisContas("vps")).pedeModulo, false, nome);
+  }
+  const normal = montarMain(t, { lista: antigas() }); assert.equal((await normal.m.estadoDasMaisContas("vps")).pedeModulo, true);
+});
+
+test("o main: sem o direito, à venda, quem manda é o plano: pausa as que entraram por ele, nunca as de antes, e só com o servidor confirmando", async (t) => {
+  const tres = () => listaDe(conta("padrao"), conta("c-1", { doPlano: true, ordem: 2 }), conta("c-2", { ordem: 3 }));
   const sem = montarMain(t, { superAdmin: false });
-  await sem.m.ajustarAoPlano("vps", DUAS());
+  await sem.m.ajustarAoPlano("vps", tres());
   assert.deepEqual([sem.e.perguntas, sem.e.pausas], [0, [["vps", ["c-1"]]]]); assert.match(sem.e.logs.join("\n"), /o plano acabou/);
+  const semRede = montarMain(t, { superAdmin: false, rede: false }), v = tres();
+  assert.equal(await semRede.m.ajustarAoPlano("vps", v), v); assert.deepEqual(semRede.e.pausas, []);
+  // O catálogo não respondeu (parece fora de venda): a pausa do plano não se solta por isso.
+  const mudo = montarMain(t, { superAdmin: false, aVenda: false, anotado: true }), p = listaDe(conta("padrao"), conta("c-1", { doPlano: true, pausada: true, ordem: 2 }));
+  assert.equal(await mudo.m.ajustarAoPlano("vps", p), p); assert.deepEqual(mudo.e.pausas, []);
 });
 
 test("o main: a conta nova. A primeira é livre; a segunda pede o módulo ligado na máquina, com a frase de onde instalar", async (t) => {
@@ -260,11 +306,16 @@ test("o main: a conta nova. A primeira é livre; a segunda pede o módulo ligado
   // A anotação velha não recusa quem instalou por outro computador.
   ({ e, m } = montarMain(t, { maquina: true }));
   assert.deepEqual(await m.autorizarNovaConta("vps", uma), { doPlano: true }); assert.deepEqual(e.anotou, [["vps", "contas-claude", true]]);
-  // Sem o direito, a frase continua a da assinatura; fora de venda, é livre.
+  // Sem o direito, a frase continua a da assinatura; fora de venda, é de todos, com o módulo ligado.
   ({ e, m } = montarMain(t, { superAdmin: false }));
   await assert.rejects(m.autorizarNovaConta("vps", uma), /No plano gratuito você usa só a sua conta do Claude/); assert.equal(e.perguntas, 0);
-  ({ e, m } = montarMain(t, { aVenda: false }));
+  ({ e, m } = montarMain(t, { aVenda: false, superAdmin: false }));
+  await assert.rejects(m.autorizarNovaConta("vps", uma), { message: regra.ERRO_SEM_MODULO_DAS_CONTAS });
+  ({ e, m } = montarMain(t, { aVenda: false, superAdmin: false, anotado: true }));
   assert.deepEqual(await m.autorizarNovaConta("vps", uma), { doPlano: false });
+  // No root o módulo não manda: a conta entra como sempre.
+  ({ e, m } = montarMain(t, { aVenda: false }));
+  assert.deepEqual(await m.autorizarNovaConta("vps", { ...uma, pausaPeloModulo: undefined }), { doPlano: false }); assert.equal(e.perguntas, 0);
 });
 
 test("o tutorial 2 some de quem só pode usar a própria conta, menos se já tem outras ou se a ficha o pede", () => {

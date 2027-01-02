@@ -1390,7 +1390,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { conta: contas.vista(c), ...contas.listar() });
       }
       if (url.pathname === '/v1/meu-bot/contas-claude/limiares' && req.method === 'PUT') { contas.definirLimiares(p); return json(res, 200, contas.listar()); }
-      // As contas a mais do plano: o app diz quais ficam pausadas (o teste ou a assinatura acabou); as outras voltam.
+      // As contas a mais: o app diz quais ficam pausadas (o plano acabou, ou o módulo está desligado nesta máquina); as outras voltam.
       if (url.pathname === '/v1/meu-bot/contas-claude/pausadas' && req.method === 'PUT') {
         const n = contas.pausar(p.ids);
         if (n > 0) auditar('conta-claude.plano', `${n} conta(s)`);
