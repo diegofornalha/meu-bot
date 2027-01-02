@@ -64,17 +64,18 @@ const VISTAS = {
   ],
   // O controle (o interruptor de Configurações) ligado ou não, com e sem a seção neste app: o Desligar é sempre o do módulo.
   cartaoControleExterno: (naMaquina, conta) => [false, true].flatMap((ligado) => [false, true].map((pode) => [`controle ligado=${ligado} seção=${pode}`, cartaoControleExterno({ ...conta, ligado: conta.liberado && ligado, peloPro: false, pedeModulo: true }, naMaquina, pode)])),
+  cartaoMaisContas: (naMaquina, conta) => [["", cartaoMaisContas({ ...conta, peloPro: false }, naMaquina)]],
   // A cobrinha é grátis: não depende da conta.
   cartaoCobrinha: (naMaquina) => [false, true].flatMap((sabia) => [null, "Outro módulo"].map((noLugar) => [`sabia=${sabia} noLugar=${noLugar}`, { caminho: "", ...cartaoCobrinha(naMaquina, sabia, noLugar) }])),
 };
 /**
- * Os cartões de adicional que ainda não têm módulo de repositório (a etapa seguinte do plano os traz): só o rótulo é
- * cobrado. O do Controle externo entra aqui só no app que não pede o módulo (o de administração, ou sem a página
- * Módulos), onde ele continua "Liberado" e leva a Configurações.
+ * Os cartões no estado em que não há módulo: só o rótulo é cobrado. O do Controle externo, no app que não pede o
+ * módulo (o de administração, ou sem a página Módulos), continua "Liberado" e leva a Configurações; o do Mais contas,
+ * com o adicional fora de venda no canal, é "Liberado" para todos, sem trava. Desde jan 2027 todo cartão tem módulo.
  */
 const SEM_MODULO_AINDA = {
   cartaoControleExterno: (conta) => [false, true].flatMap((ligado) => [false, true].flatMap((pode) => ESTADOS.map(([, naMaquina]) => cartaoControleExterno({ ...conta, ligado, peloPro: false, pedeModulo: false }, naMaquina, pode)))),
-  cartaoMaisContas: (conta) => [cartaoMaisContas({ ...conta, peloPro: false })],
+  cartaoMaisContas: (conta) => ESTADOS.map(([, naMaquina]) => cartaoMaisContas({ ...conta, peloPro: false, aVenda: null }, naMaquina)),
 };
 
 const SELO_LIGADO = /^(Ligado|Conectado|Falhou no teste|Atualização disponível)/;
@@ -177,7 +178,7 @@ test("Acesso pela web: o acesso tem o par dele, Permitir e Bloquear, e o Desliga
   assert.equal(deFora.selo.texto, "Acesso permitido"); assert.deepEqual(deFora.acoes.map((x) => x.rotulo), ["Bloquear acesso pela web"]);
 });
 
-test("os adicionais que ainda não têm módulo não usam os rótulos do módulo para outra coisa", () => {
+test("no estado em que não há módulo, o cartão não usa os rótulos do módulo para outra coisa", () => {
   for (const [nome, vistas] of Object.entries(SEM_MODULO_AINDA)) for (const [nomeConta, conta] of CONTAS) for (const v of vistas(conta))
     for (const x of v.acoes) assert.equal(["Desligar", "Ligar", "Instalar"].includes(x.rotulo), false, `${nome}, conta ${nomeConta}: "${x.rotulo}"`);
 });

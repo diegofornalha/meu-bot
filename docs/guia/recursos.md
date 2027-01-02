@@ -46,12 +46,14 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
   só para a máquina da janela. O botão é um só (`DESLIGAR_MODULO`, `src/renderer/lib/cartao-adicional.ts`), e o que
   um recurso liga e desliga por conta própria leva outro nome: no Acesso pela web, "Permitir acesso pela web" e
   "Bloquear acesso pela web". Quem cobra é `scripts/tests/cartao-regra-unica.test.mjs`, que percorre todas as vistas
-  em todos os estados e recusa a vista nova que não entrar na tabela dele. Duas exceções, escritas no teste: o
+  em todos os estados e recusa a vista nova que não entrar na tabela dele. Exceções, escritas no teste: o
   módulo que esta janela só sabe que existe, sem a ficha (importado de outro computador, `ligado-sem-ficha`), mostra
-  o selo sem botão do módulo, porque daqui não dá para agir nele; e o Mais contas do Claude ainda não tem módulo, e
-  fica de fora até ganhar o dele. O Controle externo (MCP) entrou na regra em jan 2027: o cartão instala o módulo
+  o selo sem botão do módulo, porque daqui não dá para agir nele; e os dois estados sem
+  módulo, abaixo. O Controle externo (MCP) entrou na regra em jan 2027: o cartão instala o módulo
   dele, "Desligar" é o módulo, e ligar o controle continua em Configurações ("Escolher o que ele vê" leva até lá); só
-  no app que não pede o módulo (o de administração, ou sem a página Módulos) ele segue "Liberado", sem interruptor. **Os itens de "Meus módulos" seguem a mesma
+  no app que não pede o módulo (o de administração, ou sem a página Módulos) ele segue "Liberado", sem interruptor. O Mais contas do Claude
+  entrou junto, e vale por máquina: desligado, as contas a mais dali ficam pausadas; fora de venda no canal, ele é
+  "Liberado" para todos, sem interruptor. **Os itens de "Meus módulos" seguem a mesma
   regra** (pedido do dono em 1 jan 2027: "o que tem botão de ligado precisa ter botão de desligado"): embaixo do
   cartão do módulo importado vêm Desligar ou Ligar, e depois Atualizar e Remover (`acoesDoImportado`). O Ligar dali
   liga direto só quando a ficha deixaria (`ligaDireto`); faltando uma credencial, ele abre a ficha, que diz o que falta.
@@ -418,7 +420,8 @@ caminho inteiro de cada turno, da licença da máquina ao nível que vai na mens
 - O código dos outros adicionais ainda mora aqui: Inspector e Acesso pela web,
   e também o do Tema pelo chat e o das Sugestões, que já têm o módulo no repositório deles. Cada um é uma PR própria,
   pela receita acima, e o do Controle externo (MCP), que tem o módulo desde jan 2027 (o servidor usa quase o app
-  inteiro). Mais contas do Claude (uma regra sobre o painel de contas, que é de todos) fica para o fim.
+  inteiro). O Mais contas do Claude também tem o módulo; o código (uma regra sobre o painel de contas, que é de
+  todos) fica para o fim.
 
 ## O que mudou para quem usa a Fila (29 dez 2026)
 
