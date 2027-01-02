@@ -141,6 +141,15 @@ test("o main: o portão é lido a cada pedido; ligar pede o adicional; o Inspect
   const ipc = ler("src/main/ipc/shared.ts");
   const ligar = ipc.slice(ipc.indexOf('handleShared("controle-remoto:ligar"'), ipc.indexOf('handleShared("controle-remoto:grupos"'));
   assert.match(ligar, /if \(!controleExternoLiberado\(\)\) throw/);
+  // Ligar pede também o módulo ligado em alguma máquina deste app; o servidor não o confere a cada pedido (o que já
+  // estava ligado continua), e quando ele sai da última máquina o controle desliga e as janelas ficam sabendo.
+  assert.match(ligar, /if \(faltaOModulo\(\)\) throw new Error\(ERRO_SEM_MODULO_DO_CONTROLE\);/);
+  assert.doesNotMatch(servidor.slice(servidor.indexOf("async function handle(")), /faltaOModulo|moduloDoAppEmAlguma/, "o portão do pedido é só a licença");
+  assert.match(servidor, /export function desligarSemModulo\(\): void \{\n  if \(!pedeModulo\(\) \|\| !getControleRemoto\(\)\.ligado\) return;\n.*\n  desligarPelaPessoa\(\);\n  broadcast\("controle-remoto:changed", estadoControleRemoto\(\)\);/);
+  assert.match(ler("src/main/modulos/modulos-do-app.ts"), /if \(mudaram\.includes\(MODULO_CONTROLE_EXTERNO\) && !moduloDoAppEmAlguma\(mapa, MODULO_CONTROLE_EXTERNO\)\) desligarSemModulo\(\);/);
+  const adicional = ler("src/main/controle-remoto/controle-externo-adicional.ts");
+  assert.match(adicional, /export const faltaOModulo = \(\): boolean => pedeModulo\(\) && !moduloDoAppEmAlguma\(getModulosDoAppHosts\(\), MODULO_CONTROLE_EXTERNO\);/);
+  assert.match(adicional, /ligado: getControleRemoto\(\)\.ligado && caps\(\)\.controleRemoto/, "o estado diz o interruptor da pessoa");
   assert.match(ligar, /else desligarPelaPessoa\(\);/, "desligar vale sempre");
   // A página própria de um derivado usa a chave interna; o Inspector, a dele (scripts/tests/inspector-modulo.test.mjs).
   for (const [f, abre] of [["src/main/controle-remoto/garantir.ts", /abrirParaUsoInterno\(\)/], ["src/main/inspector/inspector.ts", /abrirParaOInspector\(pararInspector\)/]]) {
@@ -154,19 +163,65 @@ test("o main: o portão é lido a cada pedido; ligar pede o adicional; o Inspect
   assert.match(ler("src/main/controle-remoto/controle-externo-adicional.ts"), /semPrazo === true \|\| caps\(\)\.supportAdmin/);
 });
 
-const estado = (o = {}) => ({ liberado: false, ligado: false, incluido: false, peloPro: false, logado: true, aVenda: { rotulo: "Controle externo (MCP)", centavos: 9700, slug: "controle-externo" }, ...o });
+const estado = (o = {}) => ({ liberado: false, ligado: false, incluido: false, peloPro: false, pedeModulo: true, logado: true, aVenda: { rotulo: "Controle externo (MCP)", centavos: 9700, slug: "controle-externo" }, ...o });
+/** O módulo do Controle externo como a página o vê nesta máquina (sem teste nem página: só liga e desliga). */
+const ficha = (ligado) => ({ id: "controle-externo", rotulo: "Controle externo (MCP)", testar: null, desatualizado: false, estado: { ligado, teste: null } });
 
-test("a janela: a oferta com preço e Assinar; liberado, o cartão leva a Configurações; os grupos seguem o app", () => {
-  const oferta = janela.cartaoControleExterno(estado());
+test("o portão do módulo: só onde dá para instalar; o app de administração e o sem a página Módulos ficam de fora", () => {
+  const pede = core.pedeModuloDoControle;
+  assert.equal(pede({ supportAdmin: false, paginaUnica: null, semPaginas: [] }), true, "o meu-bot");
+  assert.equal(pede({ supportAdmin: true, paginaUnica: null, semPaginas: [] }), false, "o app de administração não instala módulo na máquina do cliente");
+  assert.equal(pede({ supportAdmin: false, paginaUnica: null, semPaginas: ["modulos"] }), false, "sem a página Módulos não há como instalar");
+  assert.equal(pede({ supportAdmin: false, paginaUnica: "modulos", semPaginas: [] }), true, "o app de uma página só, que é a Módulos");
+  assert.equal(pede({ supportAdmin: false, paginaUnica: "navegador", semPaginas: [] }), false);
+  assert.match(core.ERRO_SEM_MODULO_DO_CONTROLE, /página Módulos, clique em Instalar no cartão Controle externo \(MCP\)\.$/);
+  // A tabela dos módulos do app leva o dele, na conta dos módulos.
+  const tabela = require("../../dist/shared/modulos-do-app.js");
+  assert.deepEqual(tabela.MODULOS_DO_APP.find((m) => m.modulo === "controle-externo"), { modulo: "controle-externo", repo: "https://github.com/meu-bot-modulos/meu-bot-controle-externo" });
+});
+
+test("a janela: a oferta com preço e Assinar; com o direito, o cartão é o do módulo (Instalar, Ligar, Desligar) e leva a Configurações; os grupos seguem o app", () => {
+  const oferta = janela.cartaoControleExterno(estado(), "fora");
   assert.equal(oferta.selo.texto, "R$ 97/mês");
   assert.deepEqual(oferta.acoes.map((a) => a.acao), ["assinar", "conferir"]);
   assert.match(oferta.linha, /o Pro também o libera/);
+  assert.match(oferta.linha, /assinou, é só instalar aqui\.$/);
+  assert.match(janela.cartaoControleExterno(estado({ pedeModulo: false }), "fora").linha, /assinou, é só ligar em Configurações\.$/);
   assert.match(oferta.caminho, /controle-externo/);
-  assert.deepEqual(janela.cartaoControleExterno(estado({ logado: false })).acoes.map((a) => a.acao), ["marketplace"]);
+  assert.deepEqual(janela.cartaoControleExterno(estado({ logado: false }), "fora").acoes.map((a) => a.acao), ["marketplace"]);
+  // Sem o direito, o módulo ligado na máquina não muda a oferta.
+  assert.deepEqual(janela.cartaoControleExterno(estado(), ficha(true)), oferta);
+  const CONFIGURAR = { acao: "configurar", rotulo: "Escolher o que ele vê", principal: false }, ABRIR = { acao: "abrir", rotulo: "Abrir o módulo", principal: false }, DESLIGAR = { acao: "desligar-modulo", rotulo: "Desligar", principal: false };
   for (const [o, texto] of [[{ incluido: true }, /super admin/], [{ peloPro: true }, /plano Pro/], [{}, /Assinado/]]) {
-    const v = janela.cartaoControleExterno(estado({ liberado: true, ligado: true, aVenda: null, ...o }), true);
-    assert.equal(v.selo.texto, "Liberado"); assert.match(v.linha, texto);
-    assert.deepEqual(v.acoes, [{ acao: "configurar", rotulo: "Escolher o que ele vê", principal: false }]);
+    const tem = (mais = {}) => estado({ liberado: true, aVenda: null, ...o, ...mais });
+    // O app que não pede o módulo: o cartão de antes.
+    const antigo = janela.cartaoControleExterno(tem({ pedeModulo: false, ligado: true }), "fora", true);
+    assert.equal(antigo.selo.texto, "Liberado"); assert.match(antigo.linha, texto);
+    assert.deepEqual(antigo.acoes, [CONFIGURAR]);
+    // Falta instalar: só o Instalar; quem já tinha o controle ligado lê que ele continua.
+    const falta = janela.cartaoControleExterno(tem(), "fora", true);
+    assert.equal(falta.selo.texto, "Desligado"); assert.match(falta.linha, texto);
+    assert.deepEqual(falta.acoes, [{ acao: "instalar", rotulo: "Instalar", principal: true }]);
+    assert.match(falta.linha, /Instale nesta máquina; depois ligue e escolha o que o cliente vê em Configurações › Controle externo \(MCP\)\.$/);
+    const jaLigado = janela.cartaoControleExterno(tem({ ligado: true }), "fora", true);
+    assert.equal(jaLigado.selo.texto, "Desligado");
+    assert.match(jaLigado.linha, /já está ligado e continua valendo/);
+    // Módulo desligado: Ligar (o do módulo) e a ficha.
+    const desligado = janela.cartaoControleExterno(tem(), ficha(false), true);
+    assert.equal(desligado.selo.texto, "Desligado");
+    assert.deepEqual(desligado.acoes, [{ acao: "ligar", rotulo: "Ligar", principal: true }, ABRIR]);
+    // Módulo ligado: o selo é o dele, a linha diz do controle, e o Desligar é o do módulo.
+    for (const [ligado, frase] of [[false, /O controle está desligado: ligue e escolha/], [true, /O controle está ligado: escolha/]]) {
+      const v = janela.cartaoControleExterno(tem({ ligado }), ficha(true), true);
+      assert.equal(v.selo.texto, "Ligado"); assert.match(v.linha, frase);
+      assert.deepEqual(v.acoes, [CONFIGURAR, DESLIGAR, ABRIR]);
+      assert.deepEqual(janela.cartaoControleExterno(tem({ ligado }), ficha(true)).acoes, [DESLIGAR, ABRIR], "sem a seção neste app, sem o botão dela");
+    }
+    // A máquina ainda não respondeu, ou tem o módulo sem a ficha neste computador.
+    assert.deepEqual(janela.cartaoControleExterno(tem(), "lendo", true).acoes, []);
+    assert.deepEqual(janela.cartaoControleExterno(tem(), "sem-resposta", true).acoes, []);
+    assert.deepEqual([janela.cartaoControleExterno(tem(), "desligado-sem-ficha", true).selo.texto, janela.cartaoControleExterno(tem(), "desligado-sem-ficha", true).acoes], ["Desligado", []]);
+    assert.deepEqual([janela.cartaoControleExterno(tem(), "ligado-sem-ficha", true).selo.texto, janela.cartaoControleExterno(tem(), "ligado-sem-ficha", true).acoes], ["Ligado", [CONFIGURAR]]);
   }
   // Na seção, a oferta tem frase própria (sem repetir "adicional" nem mandar a Configurações) e o subtítulo diz que é adicional.
   const secao = janela.ofertaDaSecao(estado());
@@ -190,5 +245,9 @@ test("a janela: a oferta com preço e Assinar; liberado, o cartão leva a Config
   const html = ler("src/renderer/index.html");
   assert.match(html, /id="mcp-oferta"/); assert.match(html, /id="mcp-controles"/); assert.match(html, /id="mcp-grupos"/);
   assert.match(ler("src/renderer/modulos/modulos-page.ts"), /deps\.controleExterno === null \? null : novoAdicional\("Controle externo \(MCP\)"/);
+  // O cartão segue o caminho comum dos que têm módulo (instalar, ligar, desligar e abrir pelo `ad.modulo`), e a seção só usa a oferta.
+  assert.match(ler("src/renderer/modulos/modulos-page.ts"), /if \(cx !== null\) cx\.modulo = \{ id: MODULO_CONTROLE_EXTERNO, repo: REPO_CONTROLE_EXTERNO \};/);
+  assert.match(secaoJs, /const v = cartaoControleExterno\(e, "fora"\);/);
+  assert.match(ler("src/renderer/configuracoes/controle-externo.ts"), /window\.meuBot\.on\("controle-remoto:changed", \(\) => \{ void relerControleExterno\(\); \}\);/);
   assert.match(ler("src/renderer/renderer.ts"), /configurar: \(\) => abrirConfiguracoesEm\("mcp"\)/);
 });

@@ -274,7 +274,7 @@ test("o cartão da página Módulos: instala o módulo para quem tem o direito, 
   assert.deepEqual(sup.acoes.map((a) => a.acao), ["desligar-modulo", "abrir"]);
   assert.equal(sup.caminho.endsWith("esforco-do-claude"), true, "sem a oferta do catálogo, o caminho do Marketplace é o da regra");
   const falta = vistaDoAdicional(E({ liberado: true, incluido: true, aVenda: null }), "fora", A, ESF);
-  assert.equal(falta.selo.texto, "Falta instalar");
+  assert.equal(falta.selo.texto, "Desligado");
   assert.deepEqual(falta.acoes.map((a) => a.acao), ["instalar"], "o super admin também instala o módulo, uma vez em cada máquina");
   assert.match(falta.linha, /^Incluído na sua conta de super admin\. Instale nesta máquina/); assert.match(falta.linha, /o Claude responde aqui no esforço Baixo\.$/);
   assert.deepEqual(vistaDoAdicional(E({ liberado: true, aVenda: null }), modulo(false), A, ESF).acoes.map((a) => a.acao), ["ligar", "abrir"]);

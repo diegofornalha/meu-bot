@@ -20,7 +20,7 @@ import { carregando } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { moduloReferenceText } from "../lib/reference.js";
-import { acoesDoImportado, ligaDireto, passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
+import { acoesDoItem, ligaDireto, passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
 import { COBRINHA, cartaoCobrinha, chaveDaTelaVazia, chaveDosVistosNaTelaVazia, guardarTelaVazia, lerTelaVazia, telaVaziaEhPadrao, telaVaziaPadrao, telaVaziaVale } from "./modulos-cobrinha.js";
 import type { VistaDoCartao } from "../lib/cartao-adicional.js";
@@ -31,7 +31,7 @@ import { DESCRICAO_MAIS_CONTAS, cartaoMaisContas } from "../lib/contas-claude-ad
 import { MODULO_TEMA, REPO_TEMA } from "../../shared/tema.js";
 import { DESCRICAO_TEMA, cartaoTema, type ModuloDoTema } from "./modulos-tema-core.js";
 import { MODULO_SUGESTOES, REPO_SUGESTOES } from "../../shared/perguntas.js";
-import { MODULO_ACESSO_WEB, MODULO_COBRINHA, REPO_ACESSO_WEB, REPO_COBRINHA } from "../../shared/modulos-do-app.js";
+import { MODULO_ACESSO_WEB, MODULO_COBRINHA, MODULO_CONTAS_CLAUDE, MODULO_CONTROLE_EXTERNO, REPO_ACESSO_WEB, REPO_COBRINHA, REPO_CONTAS_CLAUDE, REPO_CONTROLE_EXTERNO } from "../../shared/modulos-do-app.js";
 import { ehSemFicha, fraseSemImportados, moduloLigadoNaListagem, moduloNaJanela } from "../../shared/modulos-listagem.js";
 import { DESCRICAO_SUGESTOES, cartaoSugestoes } from "./modulos-sugestoes-core.js";
 import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/controle-externo-core.js";
@@ -310,8 +310,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
   /** O módulo que um cartão está desligando agora (o cartão diz "Desligando na máquina…"); null = nenhum. */
   let desligando: string | null = null;
-  /** O que não deu ao desligar um módulo de "Meus módulos" pelo botão do item; some quando se tenta de novo. */
-  const erroDoImportado = new Map<string, string>();
+  /** O que não deu ao desligar um módulo pelo botão do item dele na lista; some quando se tenta de novo. */
+  const erroDoItem = new Map<string, string>();
   /**
    * O "Desligar" de um cartão da lista, depois da confirmação no botão (o armConfirm mora no clique de cada cartão,
    * como o da ficha): o mesmo caminho do Desligar da ficha, o `desinstalar.sh` na máquina da janela, sem sair da
@@ -638,6 +638,39 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   /** Volta à lista (se o guia estava na frente) e leva o foco ao campo do link. */
   const irAoImportar = (): void => { guia = false; focarImportar = true; render(); };
 
+  /**
+   * O item de um módulo na lista, no bloco de um produto ou em "Meus módulos": o cartão, que abre a ficha, e embaixo os
+   * botões da regra única (acoesDoItem). O importado tem ainda a origem, Atualizar e Remover; o de um produto não, porque
+   * quem o traz e atualiza é o produto.
+   */
+  function itemDoModulo(m: ModuloVista, l: ModulosLista): HTMLElement {
+    const importado = l.produto === IMPORTADOS;
+    const item = el("div", "modulo-item");
+    item.append(cartaoDaLista(m));
+    if (importado && m.origem !== null) item.append(el("span", "hint modulo-item-origem", `${m.origem.repositorio} · commit ${m.origem.commit.slice(0, 7)}`));
+    const acoes = el("div", "admin-actions");
+    // Desligar leva segundos (roda o desinstalador na máquina da janela): até voltar, o item diz isso.
+    const saindo = desligando === m.id;
+    if (saindo) item.append(el("span", "hint", "Desligando na máquina…"));
+    if (importado && imp.removendo === m.id) {
+      acoes.append(btn(ocupado === m.id ? "Removendo…" : "Remover mesmo", "btn-bad", () => { void removerImportado(m); }), btn("Manter", "btn-ghost", () => { imp.removendo = null; render(); }));
+    } else {
+      const gwOk = m.gateways.length === 0 || (l.gateway !== null && m.gateways.includes(l.gateway));
+      const naoDeu = (linha: string | null): void => { if (linha === null) erroDoItem.delete(m.id); else erroDoItem.set(m.id, `Não deu para desligar: ${linha}`); };
+      for (const x of acoesDoItem(m, importado)) {
+        if (x.acao === "desligar-modulo") { const d: HTMLButtonElement = btn(x.rotulo, "btn-ghost", () => { deps.armConfirm(d, "Confirmar desligar?", () => { desligarPeloCartao(m.id, naoDeu); }); }, l.erroMaquina !== null || saindo); d.title = `Desliga o módulo nesta máquina; ele continua ${importado ? "em Meus módulos" : "nesta lista"}, e Ligar o traz de volta`; acoes.append(d); }
+        // Ligar daqui só quando a ficha deixaria: faltando a licença, uma credencial ou o motor dela, o clique abre a ficha, que diz o que falta.
+        else if (x.acao === "ligar") acoes.append(btn(x.rotulo, "btn-primary", () => { erroDoItem.delete(m.id); abrirFicha(m.id, ligaDireto(m, l, gwOk)); }, l.erroMaquina !== null || saindo));
+        else if (x.acao === "atualizar") { const up = btn(x.rotulo, "btn-ghost", () => { if (m.origem !== null) void pedirPrevia(m.origem.url); }, m.origem === null || imp.lendo || saindo); up.title = "Baixa o repositório de novo e mostra o commit novo antes de trocar"; acoes.append(up); }
+        else acoes.append(btn(x.rotulo, "btn-ghost", () => { imp.removendo = m.id; render(); }, l.erroMaquina !== null || saindo));
+      }
+    }
+    item.append(acoes);
+    const falha = erroDoItem.get(m.id);
+    if (falha !== undefined) item.append(el("p", "hint bad-hint", falha));
+    return item;
+  }
+
   /** O bloco "Meus módulos": o campo do link, a prévia, o progresso da instalação e os importados (Atualizar, Remover). */
   function blocoMeus(l: ModulosLista | undefined): HTMLElement {
     const box = el("div", "modulos-bloco");
@@ -670,33 +703,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // máquina que não respondeu não é dada por vazia.
     if (l.modulos.length === 0) { box.append(estadoVazio(fraseSemImportados(l.naoMostrados?.length ?? 0, l.erroMaquina !== null))); return box; }
     const grade = el("div", "modulo-cartoes");
-    for (const m of l.modulos) {
-      const item = el("div", "modulo-meu");
-      item.append(cartaoDaLista(m));
-      if (m.origem !== null) item.append(el("span", "hint modulo-meu-origem", `${m.origem.repositorio} · commit ${m.origem.commit.slice(0, 7)}`));
-      const acoes = el("div", "admin-actions");
-      // Desligar leva segundos (roda o desinstalador na máquina da janela): até voltar, o item diz isso.
-      const saindo = desligando === m.id;
-      if (saindo) item.append(el("span", "hint", "Desligando na máquina…"));
-      if (imp.removendo === m.id) {
-        acoes.append(btn(ocupado === m.id ? "Removendo…" : "Remover mesmo", "btn-bad", () => { void removerImportado(m); }), btn("Manter", "btn-ghost", () => { imp.removendo = null; render(); }));
-      } else {
-        // Os botões são os da regra dos cartões (acoesDoImportado): ligado tem Desligar, desligado tem Ligar.
-        const gwOk = m.gateways.length === 0 || (l.gateway !== null && m.gateways.includes(l.gateway));
-        const naoDeu = (linha: string | null): void => { if (linha === null) erroDoImportado.delete(m.id); else erroDoImportado.set(m.id, `Não deu para desligar: ${linha}`); };
-        for (const x of acoesDoImportado(m)) {
-          if (x.acao === "desligar-modulo") { const d: HTMLButtonElement = btn(x.rotulo, "btn-ghost", () => { deps.armConfirm(d, "Confirmar desligar?", () => { desligarPeloCartao(m.id, naoDeu); }); }, l.erroMaquina !== null || saindo); d.title = "Desliga o módulo nesta máquina; ele continua em Meus módulos, e Ligar o traz de volta"; acoes.append(d); }
-          // Ligar daqui só quando a ficha deixaria: faltando uma credencial ou o motor dela, o clique abre a ficha, que diz o que falta.
-          else if (x.acao === "ligar") acoes.append(btn(x.rotulo, "btn-primary", () => { erroDoImportado.delete(m.id); abrirFicha(m.id, ligaDireto(m, l, gwOk)); }, l.erroMaquina !== null || saindo));
-          else if (x.acao === "atualizar") { const up = btn(x.rotulo, "btn-ghost", () => { if (m.origem !== null) void pedirPrevia(m.origem.url); }, m.origem === null || imp.lendo || saindo); up.title = "Baixa o repositório de novo e mostra o commit novo antes de trocar"; acoes.append(up); }
-          else acoes.append(btn(x.rotulo, "btn-ghost", () => { imp.removendo = m.id; render(); }, l.erroMaquina !== null || saindo));
-        }
-      }
-      item.append(acoes);
-      const falha = erroDoImportado.get(m.id);
-      if (falha !== undefined) item.append(el("p", "hint bad-hint", falha));
-      grade.append(item);
-    }
+    for (const m of l.modulos) grade.append(itemDoModulo(m, l));
     box.append(grade);
     return box;
   }
@@ -792,9 +799,14 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const a = info.adicional; const regra = regraDoAdicional(a?.addon); const e = regra === null ? null : deps.adicionaisDeRecurso?.estado(regra.addon) ?? null;
     return a !== null && regra !== null && e !== null && vistaDoAdicional(e, moduloNaMaquina(regra.modulo), a, regra) !== null;
   }
-  // O do Controle externo lê o `peloPro` do estado dele; liberado, leva a Configurações.
-  const cx: Adicional | null = deps.controleExterno === null ? null : novoAdicional("Controle externo (MCP)", "plug", "modulo-cartao-controle-externo", DESCRICAO_CONTROLE_EXTERNO, (e) => cartaoControleExterno({ peloPro: false, ...e }, true), deps.controleExterno, deps.controleExterno.configurar, "Claude Code e Cursor");
-  const mx: Adicional | null = deps.maisContas === null ? null : novoAdicional("Mais contas do Claude", "users-round", "modulo-cartao-mais-contas", DESCRICAO_MAIS_CONTAS, (e) => cartaoMaisContas({ peloPro: false, ...e }), deps.maisContas, deps.maisContas.configurar, "Agente");
+  // O do Controle externo lê o `peloPro` e o `pedeModulo` do estado dele. Como o do Acesso pela web, ele instala um
+  // módulo (shared/modulos-do-app.ts): instalar, ligar, desligar e abrir seguem o caminho comum do `ad.modulo`, e
+  // "Escolher o que ele vê" leva a Configurações, onde se liga o controle.
+  const cx: Adicional | null = deps.controleExterno === null ? null : novoAdicional("Controle externo (MCP)", "plug", "modulo-cartao-controle-externo", DESCRICAO_CONTROLE_EXTERNO, (e) => cartaoControleExterno({ peloPro: false, pedeModulo: true, ...e }, moduloNaMaquina(MODULO_CONTROLE_EXTERNO), true), deps.controleExterno, deps.controleExterno.configurar, "Claude Code e Cursor");
+  if (cx !== null) cx.modulo = { id: MODULO_CONTROLE_EXTERNO, repo: REPO_CONTROLE_EXTERNO };
+  // O do Mais contas também instala um módulo (shared/modulos-do-app.ts), pelo caminho comum do `ad.modulo`; "Gerenciar contas" abre a lista.
+  const mx: Adicional | null = deps.maisContas === null ? null : novoAdicional("Mais contas do Claude", "users-round", "modulo-cartao-mais-contas", DESCRICAO_MAIS_CONTAS, (e) => cartaoMaisContas({ pedeModulo: false, peloPro: false, ...e }, moduloNaMaquina(MODULO_CONTAS_CLAUDE)), deps.maisContas, deps.maisContas.configurar, "Agente");
+  if (mx !== null) mx.modulo = { id: MODULO_CONTAS_CLAUDE, repo: REPO_CONTAS_CLAUDE };
   // A vista só é pedida com o cartão à mostra (acessoWebAparece), quando ela não é null.
   /**
    * Um módulo nesta máquina; só com a lista lida e a máquina respondendo dá para dizer que falta instalar. O importado
@@ -832,7 +844,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (ms === null) { ad.espera = { fase: "esgotada" }; render(); return; }
     ad.timer = setTimeout(() => { ad.timer = null; void adConferir(ad, true).then((ok) => { if (!ok) adAgendar(ad); }); }, ms);
   }
-  /** O módulo de repositório de um cartão de adicional; null = o adicional ainda não tem módulo (Controle externo, Mais contas). */
+  /** O módulo de repositório de um cartão de adicional (todos têm um desde jan 2027; null só para um cartão futuro sem módulo, que o teste da regra única recusa). */
   const moduloDoCartao = (ad: Adicional): string | null => (ad === tx ? MODULO_TEMA : ad === gx ? MODULO_SUGESTOES : ad === wx ? MODULO_ACESSO_WEB : ad.modulo?.id ?? null);
   async function adAcao(ad: Adicional, acao: string, caminho: string, b: HTMLButtonElement): Promise<void> {
     if (acao === "marketplace") { abrirMarketplaceEm(b, caminho); return; }
@@ -1207,7 +1219,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     return f;
   }
 
-  /** O bloco de um produto: de onde vieram os módulos, os avisos (fonte, licença, manifesto) e um cartão por módulo. */
+  /** O bloco de um produto: de onde vieram os módulos, os avisos (fonte, licença, manifesto) e um item por módulo (itemDoModulo). */
   function blocoDoProduto(l: ModulosLista): HTMLElement {
     const box = el("div", "modulos-bloco");
     box.append(el("h3", "", l.rotulo));
@@ -1220,7 +1232,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (!l.liberado) box.append(blocoOferta(l));
     for (const a of l.avisos) box.append(el("p", "hint bad-hint", a));
     const grade = el("div", "modulo-cartoes");
-    for (const x of l.modulos) grade.append(cartaoDaLista(x));
+    for (const m of l.modulos) grade.append(itemDoModulo(m, l));
     box.append(grade);
     return box;
   }

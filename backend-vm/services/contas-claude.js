@@ -191,6 +191,11 @@ function abrir(opts = {}) {
   const REGISTRO = path.join(base, 'contas-claude.json');
   const USO = path.join(base, 'contas-claude-uso.json');
   const PASTA = path.join(base, 'contas-claude');
+  /**
+   * O registro do root é o do Claude Code Global: as contas dele respondem por todos os usuários da máquina
+   * (claude-global.js). O módulo Mais contas do Claude não manda nelas: pausá-las tiraria o Claude de todo mundo.
+   */
+  const atendeOutros = opts.atendeOutros === undefined ? typeof process.getuid === 'function' && process.getuid() === 0 : opts.atendeOutros === true;
   /** O root, que guarda também as contas que os usuários entregam, abre com um teto maior. */
   const maxContas = Number.isInteger(opts.maxContas) && opts.maxContas >= 1 && opts.maxContas <= 200 ? opts.maxContas : MAX_CONTAS;
   /** Trocas de conta feitas fora do backend (porteiro do `claude`: WhatsApp pelo OpenClaw, Terminal), uma linha JSON por evento. */
@@ -395,7 +400,7 @@ function abrir(opts = {}) {
     const numero = num(c.numero);
     const dono = typeof c.dono === 'string' && DONO_RE.test(c.dono) ? c.dono : null;
     const contaUuid = typeof c.contaUuid === 'string' && UUID_RE.test(c.contaUuid) ? c.contaUuid : null;
-    return { id: c.id, rotulo: String(c.rotulo || c.id).slice(0, 60), home, ordem: num(c.ordem) ?? 100, ativa: c.ativa !== false, criadaEm: num(c.criadaEm) ?? agora(), email: typeof c.email === 'string' && c.email !== '' ? c.email : null, ...(numero !== null && Number.isInteger(numero) && numero >= 1 && numero <= MAX_NUMERO ? { numero } : {}), ...(dono !== null ? { dono } : {}), ...(contaUuid !== null ? { contaUuid } : {}), ...(c.doPlano === true && c.id !== 'padrao' ? { doPlano: true, ...(c.pausada === true ? { pausada: true } : {}) } : {}) };
+    return { id: c.id, rotulo: String(c.rotulo || c.id).slice(0, 60), home, ordem: num(c.ordem) ?? 100, ativa: c.ativa !== false, criadaEm: num(c.criadaEm) ?? agora(), email: typeof c.email === 'string' && c.email !== '' ? c.email : null, ...(numero !== null && Number.isInteger(numero) && numero >= 1 && numero <= MAX_NUMERO ? { numero } : {}), ...(dono !== null ? { dono } : {}), ...(contaUuid !== null ? { contaUuid } : {}), ...(c.doPlano === true && c.id !== 'padrao' ? { doPlano: true } : {}), ...(c.pausada === true && c.id !== 'padrao' ? { pausada: true } : {}) };
   }
   function sanearLimiares(l) {
     const t = l && typeof l === 'object' ? l : {};
@@ -558,7 +563,7 @@ function abrir(opts = {}) {
     });
   }
 
-  /** No rodízio: ligada pela pessoa e não pausada pelo fim do plano (`pausar`). */
+  /** No rodízio: ligada pela pessoa e não pausada (`pausar`). */
   const responde = (c) => c.ativa && c.pausada !== true;
   /** A melhor conta disponível: ativa, sem pausa, logada, fora de `excluir`, `ok|desconhecida` primeiro; `aviso` só com permitirAviso. Nunca esgotada/bloqueada. */
   function escolher({ excluir = [], permitirAviso = false, preferir = null } = {}) {
@@ -639,15 +644,17 @@ function abrir(opts = {}) {
   }
 
   /**
-   * As contas pausadas pelo fim do plano passam a ser as de `ids`; as outras voltam ao rodízio. Só mexe nas que entraram
-   * pelo plano (`doPlano`), e não toca no login nem no ligar e desligar da pessoa. Quem decide quais é o app.
+   * As contas pausadas passam a ser as de `ids`; as outras voltam ao rodízio. Não toca no login nem no ligar e desligar
+   * da pessoa. Quem decide quais é o app: no fim do plano, as que entraram por ele (`doPlano`); com o módulo Mais contas
+   * do Claude desligado nesta máquina, todas as que não são a da pessoa. A do login da máquina nunca se pausa, e no
+   * registro do root só as do plano.
    */
   function pausar(ids) {
     carregar();
     const quais = new Set(Array.isArray(ids) ? ids : []);
     let mudou = 0;
     for (const c of reg.contas) {
-      if (c.doPlano !== true || (c.pausada === true) === quais.has(c.id)) continue;
+      if (c.id === 'padrao' || c.global || (atendeOutros && c.doPlano !== true) || (c.pausada === true) === quais.has(c.id)) continue;
       if (quais.has(c.id)) c.pausada = true; else delete c.pausada;
       mudou++;
     }
@@ -700,7 +707,8 @@ function abrir(opts = {}) {
   function listar() {
     carregar();
     const atual = escolher({ permitirAviso: true });
-    return { contas: naOrdem(reg.contas).map(vista), limiares: { ...reg.limiares }, atual: atual ? atual.id : null, proximaEm: atual ? null : proximaDisponivelEm() };
+    // `pausaPeloModulo`: esta máquina sabe pausar qualquer conta a mais, e o app pode pedir o módulo nela.
+    return { ...(atendeOutros ? {} : { pausaPeloModulo: true }), contas: naOrdem(reg.contas).map(vista), limiares: { ...reg.limiares }, atual: atual ? atual.id : null, proximaEm: atual ? null : proximaDisponivelEm() };
   }
   /** Resumo para o /status: a conta em uso e quantas há. */
   function resumo(idAtual) {

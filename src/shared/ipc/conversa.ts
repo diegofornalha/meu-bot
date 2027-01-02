@@ -122,7 +122,7 @@ export interface AnexosEstado {
 /**
  * Um adicional que segue o padrão do Tema pelo chat (src/shared/adicionais.ts; o primeiro é a Fila de mensagens), na
  * janela de uma máquina. O direito é da conta, e quem liga é o módulo dele nessa máquina: com os dois, o recurso roda
- * na janela; com o direito e sem o módulo, o cartão da página Módulos diz "Falta instalar"; sem o direito, mostra a
+ * na janela; com o direito e sem o módulo, o cartão da página Módulos diz "Desligado"; sem o direito, mostra a
  * oferta. O formato é o do estado dos anexos, e só o `ligado` quer dizer outra coisa.
  */
 export interface AdicionalEstado extends Omit<AnexosEstado, "ligado"> {
@@ -138,7 +138,7 @@ export interface AdicionalEstado extends Omit<AnexosEstado, "ligado"> {
  * Mais contas do Claude como adicional (add-on meu-bot-contas-claude), no mesmo formato, pela conta ou pela licença da
  * máquina da janela. Aqui `aVenda` vem também com ele liberado: fora de venda não há trava nenhuma.
  */
-export type MaisContasEstado = AnexosEstado & { peloPro: boolean };
+export type MaisContasEstado = AnexosEstado & { peloPro: boolean; /** O módulo manda nas contas desta máquina; false no root (as contas atendem os outros usuários), no Compartilhado e em backend de antes. */ pedeModulo: boolean };
 
 /**
  * As Sugestões como adicional (add-on meu-bot-sugestoes), no mesmo formato, pela conta ou pela licença da máquina da
@@ -149,10 +149,18 @@ export type PerguntasEstado = AnexosEstado & { pelaMaquina: boolean };
 
 /**
  * O Controle externo (MCP) como adicional (add-on meu-bot-controle-externo), no mesmo formato: liberado, o cliente MCP
- * da pessoa entra com a chave dela (ligar e desligar continuam em Configurações: `ligado` acompanha `liberado`).
+ * da pessoa entra com a chave dela. Ligar e desligar o controle continuam em Configurações: `ligado` é esse
+ * interruptor (o cartão diz se o controle já vale), e o módulo que o cartão instala é o que deixa ligá-lo.
  * `peloPro` = liberado pelo plano Pro da conta (o teste grátis conta); `incluido` = conta de super admin.
  */
-export type ControleExternoEstado = AnexosEstado & { peloPro: boolean };
+export type ControleExternoEstado = AnexosEstado & {
+  peloPro: boolean;
+  /**
+   * Este app pede o módulo do Controle externo (shared/modulos-do-app.ts) para ligar o controle? false no app de
+   * administração e no que não tem a página Módulos: lá não há como instalar, e o cartão fica como antes ("Liberado").
+   */
+  pedeModulo: boolean;
+};
 
 /**
  * O "Acesso pela web" (add-on meu-bot-acesso-web): aqui `ligado` é a chave da pessoa, que vem desligada. `conectado` = este

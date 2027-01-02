@@ -2278,9 +2278,9 @@ body.simples:not(.admin-mode) .ctx-line:not(:has(.seg-warn, .seg-bad)) { display
 .modulo-previa-aviso { color: var(--fg); }
 .modulo-troca { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
 .modulo-troca input { margin-top: 3px; flex-shrink: 0; }
-.modulo-meu { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.modulo-meu .modulo-cartao { flex: 1; }
-.modulo-meu-origem { overflow-wrap: anywhere; }
+.modulo-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.modulo-item .modulo-cartao { flex: 1; }
+.modulo-item-origem { overflow-wrap: anywhere; }
 /* Página Módulos, a vitrine (19 dez 2026, desenho do dono): topo com botões, faixa "Para quem cria", blocos em cartão,
    vistos e estado vazio de "Meus módulos" e o guia de criar módulo (modulos-vitrine.ts). iPhone Duo first: o que vem
    aqui é a coluna única (Duo fechado, 360 px); os @container do fim abrem as colunas pela largura do PAINEL, não da

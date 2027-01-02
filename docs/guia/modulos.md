@@ -147,6 +147,8 @@ entrar numa lista do código sem ganhar a linha dele aqui.
 | `meu-bot-sugestoes` | Sugestões (módulo `sugestoes`): quando falta uma decisão da pessoa, o agente pergunta com opções para clicar | O adicional, pela licença da conta ou da máquina; nem o Pro nem o teste grátis o incluem. Quem confere o direito é o app, a cada mensagem (`X-Meu-Bot-Perguntas`): o módulo só liga o recurso na máquina | O cartão no bloco "Adicionais", que instala o módulo do repositório dele (`REPO_SUGESTOES`, `src/shared/perguntas.ts`); instalado, também em "Meus módulos" |
 | `meu-bot-fila` | Fila de mensagens (módulo `fila`): o que se manda durante a resposta espera acima da caixa de escrever | O adicional, pela licença da conta; o Pro não o inclui, e o teste grátis inclui (`ADICIONAIS_DO_APP`). Quem confere o direito é o app: o módulo não grava nada, só liga a fila nas conversas daquela máquina | O cartão no bloco "Adicionais", que instala o módulo do repositório dele ([meu-bot-fila](https://github.com/meu-bot-modulos/meu-bot-fila)); instalado, também em "Meus módulos". O código da janela mora no mesmo repositório e entra como recurso |
 | `meu-bot-acesso-web` | Acesso pela web (módulo `acesso-web`): o módulo só diz em que máquina o adicional foi instalado; quem abre o acesso é o app | O adicional, pela licença da conta; o Pro não o inclui. O `produto` do repositório é o próprio add-on, e o módulo não põe nada no turno do agente | O cartão no bloco "Adicionais", que instala o módulo do repositório dele (`REPO_ACESSO_WEB`, `src/shared/modulos-do-app.ts`); instalado, também em "Meus módulos" |
+| `meu-bot-controle-externo` | Controle externo (MCP) (módulo `controle-externo`): o módulo só diz em que máquina o adicional foi instalado; o servidor é do app, e quem liga o controle é a seção de Configurações | O adicional ou o Pro, pela licença da conta. O módulo não põe nada no turno do agente | O cartão no bloco "Adicionais", que instala o módulo do repositório dele (`REPO_CONTROLE_EXTERNO`, `src/shared/modulos-do-app.ts`); instalado, também em "Meus módulos". O app de administração não pede o módulo (`pedeModuloDoControle`) |
+| `meu-bot-contas-claude` | Mais contas do Claude (módulo `contas-claude`): o módulo só diz que o adicional foi instalado nesta máquina; as contas, a ordem e a troca são do app e do backend | O adicional ou o Pro, pela licença da conta ou da máquina. O módulo não põe nada no turno do agente | O cartão no bloco "Adicionais", que instala o módulo do repositório dele (`REPO_CONTAS_CLAUDE`, `src/shared/modulos-do-app.ts`); instalado, também em "Meus módulos". Vale por máquina: sem ele ligado, as contas a mais dali ficam pausadas. O Compartilhado, o app de administração e a máquina do root não pedem o módulo (`pedeModuloDasContas`, `pausaPeloModulo`) |
 | o repositório `meu-bot-modulos/meu-bot-cobrinha` | Jogo da cobrinha (módulo `cobrinha`): a cobrinha na tela sem abas da máquina em que ele está ligado | Grátis. O módulo não põe nada no turno do agente, e por isso o produto dele não entra em lista nenhuma da máquina | O cartão em "Módulos gratuitos", que instala o módulo (`REPO_COBRINHA`, `src/shared/modulos-do-app.ts`); instalado, também em "Meus módulos" |
 | o repositório `meu-bot-modulos/meu-bot-inspector` | Inspector (módulo `inspector`): a linha Inspector em Páginas | Importar é livre, mas a página só existe para quem tem o Controle externo (MCP) | Só "Meus módulos": não tem cartão, entra pelo link (`REPO_INSPECTOR`, `src/shared/modulos-do-app.ts`) |
 | `meu-bot-finance` | Finanças | O add-on, na licença da máquina | O cartão do produto |
@@ -164,9 +166,9 @@ entrar numa lista do código sem ganhar a linha dele aqui.
 | Inspector | nenhum | Quem tem o Controle externo (MCP) | Sem cartão (saiu de "Adicionais" em 29 dez 2026): entra pelo link do repositório dele, em "Meus módulos"; ligado, a linha Inspector aparece em Páginas |
 | Anexos na conversa | `meu-bot-anexos` | O adicional, pela licença da conta; o Pro não o inclui | "Adicionais": o cartão instala o módulo de repositório dele e, com ele ligado, o clipe aparece nas conversas daquela máquina |
 | Esforço do Claude | `meu-bot-esforco` | O adicional, pela licença da conta ou da máquina da janela (`ADICIONAIS_DO_APP`); nem o Pro nem o teste grátis o incluem | "Adicionais", só para quem o tem ou com ele à venda: o cartão instala o módulo de repositório dele ([meu-bot-esforco](https://github.com/meu-bot-modulos/meu-bot-esforco)) e, com ele ligado, o medidor aparece nas conversas daquela máquina. Sem o módulo ligado, ela responde no esforço Baixo. O desenho do medidor é do app |
-| Mais contas do Claude | `meu-bot-contas-claude` | O adicional ou o Pro | "Adicionais" |
+| Mais contas do Claude | `meu-bot-contas-claude` | O adicional ou o Pro | "Adicionais": o cartão instala o módulo de repositório dele nesta máquina; desligá-lo pausa as contas a mais dela, e a da pessoa continua respondendo |
 | Status line | `meu-bot-statusline` | O adicional ou o Pro, pela licença da conta ou da máquina da janela (`ADICIONAIS_DO_APP`) | "Adicionais": o cartão instala o módulo de repositório dela ([meu-bot-statusline](https://github.com/meu-bot-modulos/meu-bot-statusline)) e, com ele ligado, a linha de uso aparece nas conversas daquela máquina. O desenho da linha é do app |
-| Controle externo (MCP) | `meu-bot-controle-externo` | O adicional ou o Pro | "Adicionais" |
+| Controle externo (MCP) | `meu-bot-controle-externo` | O adicional ou o Pro | "Adicionais": o cartão instala o módulo de repositório dele; com o módulo ligado em alguma máquina do app dá para ligar o controle em Configurações, e desligá-lo na última desliga o controle |
 | Acesso pela web | `meu-bot-acesso-web` | O adicional; o Pro não o inclui | "Adicionais": o cartão instala o módulo de repositório dele e, com ele ligado, mostra "Permitir acesso pela web" |
 
 O teste grátis do Pro conta como Pro e, enquanto dura, libera também os Anexos e a Fila (`testeOk`,
@@ -650,7 +652,7 @@ da faixa a partir de 860 px.
 - **O padrão**, que já era o do Tema pelo chat e o das Sugestões: o código do recurso fica no app; o que a pessoa
   instala é um módulo de repositório sem página nem serviço. O cartão começa em "Instalar" (`instalarDe`, a prévia de
   "Meus módulos"); instalado, o módulo aparece em "Meus módulos", com Desligar (ou Ligar), Atualizar e Remover, os
-  mesmos Desligar e Ligar da ficha dele (`acoesDoImportado`, `src/renderer/modulos/modulos-ficha.ts`, desde 1 jan
+  mesmos Desligar e Ligar da ficha dele (`acoesDoItem`, `src/renderer/modulos/modulos-ficha.ts`, desde 1 jan
   2027); e só com o módulo ligado o cartão mostra o botão do recurso.
 - **A cobrinha, o Inspector e o Acesso pela web** entraram nele com uma tabela só, `MODULOS_DO_APP`
   (`src/shared/modulos-do-app.ts`). O main anota em que máquina cada módulo está ligado
@@ -683,7 +685,7 @@ da faixa a partir de 860 px.
   assinar, conferir): 24 canais para 8 adicionais.
 - **O padrão é o do Tema pelo chat.** No mesmo dia o dono disse que o cartão do Tema é o certo ("quando clico em
   instalar, ele leva para importar") e que "todos os outros devem seguir esse padrão"; perguntado sobre a Fila, que é
-  só da janela, escolheu o mesmo: o repositório dela leva também o módulo, o cartão mostra "Falta instalar" e a Fila
+  só da janela, escolheu o mesmo: o repositório dela leva também o módulo, o cartão mostra "Desligado" e a Fila
   passa a valer por máquina.
 - **O caminho:** o repositório do adicional, público, na organização `meu-bot-modulos`, com o nome do add-on, leva
   duas partes ([recursos.md](recursos.md#recurso-que-é-um-adicional-29-dez-2026)). O **módulo** é o que o cartão
@@ -721,9 +723,9 @@ da faixa a partir de 860 px.
   ([meu-bot-esforco](https://github.com/meu-bot-modulos/meu-bot-esforco)), também só com o módulo e o cartão, e o
   primeiro que o core consulta a cada turno. A ordem dos próximos, um por PR:
   Tema pelo chat (o motor vai para o repositório que já tem as regras), Sugestões e, depois, o Inspector e
-  o Acesso pela web, que já têm o módulo de cada um (seção acima) e ainda guardam o código aqui. Mais contas do
-  Claude e o Controle externo (MCP) ficam para o fim: o primeiro é só uma regra sobre o painel de contas, e o
-  servidor do segundo usa quase o app inteiro.
+  o Acesso pela web, que já têm o módulo de cada um (seção acima) e ainda guardam o código aqui. O Controle externo
+  (MCP) ganhou o módulo dele em jan 2027, também com o código aqui (o servidor usa quase o app inteiro), e o
+  Mais contas do Claude também: é só uma regra sobre o painel de contas, que é de todos.
 - **Sem linha própria em Páginas:** ligado, o módulo de um adicional da tabela não entra sozinho na lateral, como os
   módulos do app que se instalam (`ganhaLinhaSozinho`, `src/renderer/modulos/modulos-lateral-core.ts`): ele não tem
   página, e o recurso aparece em outro lugar (a Fila e os Anexos, na caixa de escrever; a Status line, embaixo da

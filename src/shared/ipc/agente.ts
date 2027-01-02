@@ -142,7 +142,7 @@ export interface ContaClaude {
   ativa: boolean;
   /** Conta a mais, que entrou pelo plano (teste grátis, Pro ou o adicional): só vale enquanto ele durar. */
   doPlano?: boolean;
-  /** Fora do rodízio porque o plano acabou; o login fica guardado e ela volta sozinha com a assinatura. */
+  /** Fora do rodízio porque o plano acabou ou o módulo está desligado na máquina; o login fica guardado e ela volta sozinha. */
   pausada?: boolean;
   logada: boolean;
   uso: { sessao: ContaClaudeJanela | null; semanal: ContaClaudeJanela | null; estado: ContaClaudeEstado; motivo: string | null; ate: number | null; vistoEm: number | null };
@@ -151,7 +151,7 @@ export interface ContaClaude {
 /** Quando trocar de conta: ao passar destes percentuais. Quem responde primeiro é sempre a conta com mais folga de limite. */
 export interface LimiaresClaude { sessao: number; semanal: number }
 /** GET /v1/meu-bot/contas-claude. `atual` = a conta que responderia agora; `proximaEm` = quando alguma volta (epoch s) se nenhuma serve. */
-export interface ContasClaudeView { contas: ContaClaude[]; limiares: LimiaresClaude; atual: string | null; proximaEm: number | null; eventos?: ContaClaudeEvento[] }
+export interface ContasClaudeView { contas: ContaClaude[]; limiares: LimiaresClaude; atual: string | null; proximaEm: number | null; eventos?: ContaClaudeEvento[]; /** O backend sabe pausar qualquer conta a mais, e o módulo vale nesta máquina. Ausente: backend de antes, ou o root, cujas contas atendem todos os usuários. */ pausaPeloModulo?: boolean }
 /** Troca de conta feita fora do backend (porteiro do claude: WhatsApp pelo OpenClaw, Terminal); `em` em epoch s. */
 export interface ContaClaudeEvento { em: number; origem: string; de: string | null; para: string | null; motivo: string; resets: number | null }
 

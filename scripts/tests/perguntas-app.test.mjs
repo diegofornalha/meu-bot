@@ -159,7 +159,7 @@ test("cartão de Módulos: a oferta para quem não tem; para quem tem, a situaç
   assert.equal(adicional.cartaoSugestoes(tem, modulo({ desatualizado: true })).selo.texto, "Atualização disponível (0.1.0)", "o selo é o da ficha do módulo");
   // Falta instalar: o repositório do módulo está no ar, e o cartão oferece Instalar (a prévia de Meus módulos).
   const instalar = adicional.cartaoSugestoes(tem, "fora");
-  assert.deepEqual(instalar.selo, { texto: "Falta instalar", classe: "" }); assert.deepEqual(instalar.acoes, [{ acao: "instalar", rotulo: "Instalar", principal: true }]);
+  assert.deepEqual(instalar.selo, { texto: "Desligado", classe: "" }); assert.deepEqual(instalar.acoes, [{ acao: "instalar", rotulo: "Instalar", principal: true }]);
   assert.match(instalar.linha, /^Assinado na sua conta\. Instale nesta máquina: o módulo já sai ligado, e o agente passa a perguntar com opções\.$/);
   assert.match(regra.REPO_SUGESTOES, /^https:\/\/github\.com\/meu-bot-modulos\/meu-bot-sugestoes$/);
   // Sem a lista da máquina o cartão não inventa: nem "falta instalar", nem "ligado".

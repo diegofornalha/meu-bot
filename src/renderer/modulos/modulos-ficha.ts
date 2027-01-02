@@ -5,25 +5,29 @@
 import type { ModuloPasso, ModuloVista } from "../../shared/ipc";
 import { DESLIGAR_MODULO } from "../lib/cartao-adicional.js";
 
-/** O selo do cabeçalho e do cartão: desligado; ligado (com atualização ou não); e o último teste, quando houver. */
+/**
+ * O selo do cabeçalho e do cartão: Ligado ou Desligado (decisão do dono em 1 jan 2027). Só o que pede uma ação da
+ * pessoa muda o texto do ligado: uma atualização, ou o último teste que falhou. Teste que passou ou que ninguém fez
+ * não é outro estado: "Conectado" ao lado de "Ligado" parecia uma terceira coisa.
+ */
 export function situacao(m: Pick<ModuloVista, "estado" | "desatualizado" | "teste" | "testar" | "versao">): { texto: string; classe: "" | "pill-on" | "pill-off" } {
   if (!m.estado.ligado) return { texto: "Desligado", classe: "" };
   if (m.desatualizado) return { texto: `Atualização disponível (${m.versao})`, classe: "pill-off" };
-  if (m.testar === null) return { texto: "Ligado", classe: "pill-on" };
-  if (m.teste === null) return { texto: "Ligado · não testado", classe: "" };
-  return m.teste.ok ? { texto: "Conectado", classe: "pill-on" } : { texto: "Falhou no teste", classe: "pill-off" };
+  if (m.testar !== null && m.teste?.ok === false) return { texto: "Falhou no teste", classe: "pill-off" };
+  return { texto: "Ligado", classe: "pill-on" };
 }
 
 /**
- * Os botões de um módulo em "Meus módulos" (os importados pelo link ou pela pasta), embaixo do cartão dele. A regra é a
- * dos cartões de "Adicionais" (lib/cartao-adicional.ts): ligado tem Desligar, desligado tem Ligar, e os dois querem
- * dizer o módulo nesta máquina. Antes o cartão dizia "Ligado" e só oferecia Atualizar e Remover: para desligar era
- * preciso abrir a ficha, e quem queria só desligar acabava removendo. Atualizar e Remover seguem, depois do interruptor.
+ * Os botões de um módulo na lista, embaixo do cartão dele: no bloco de um produto (o Claude Code do Compartilhado, os
+ * do Vídeos) e em "Meus módulos" (os importados pelo link ou pela pasta). A regra é a dos cartões de "Adicionais"
+ * (lib/cartao-adicional.ts): ligado tem Desligar, desligado tem Ligar, e os dois querem dizer o módulo nesta máquina.
+ * Antes o cartão dizia "Ligado" e para desligar era preciso abrir a ficha. Atualizar e Remover são só do importado, e
+ * vêm depois do interruptor: o módulo de um produto quem traz e atualiza é o produto.
  */
-export type AcaoDoImportado = "desligar-modulo" | "ligar" | "atualizar" | "remover";
-export function acoesDoImportado(m: Pick<ModuloVista, "estado">): { acao: AcaoDoImportado; rotulo: string; principal: boolean }[] {
+export type AcaoDoItem = "desligar-modulo" | "ligar" | "atualizar" | "remover";
+export function acoesDoItem(m: Pick<ModuloVista, "estado">, importado: boolean): { acao: AcaoDoItem; rotulo: string; principal: boolean }[] {
   const interruptor = m.estado.ligado ? DESLIGAR_MODULO : ({ acao: "ligar", rotulo: "Ligar", principal: true } as const);
-  return [interruptor, { acao: "atualizar", rotulo: "Atualizar", principal: false }, { acao: "remover", rotulo: "Remover", principal: false }];
+  return importado ? [interruptor, { acao: "atualizar", rotulo: "Atualizar", principal: false }, { acao: "remover", rotulo: "Remover", principal: false }] : [interruptor];
 }
 
 /**

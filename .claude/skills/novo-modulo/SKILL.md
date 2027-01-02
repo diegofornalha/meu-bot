@@ -166,7 +166,7 @@ dia o usuário pediu o app o mais enxuto possível, com um repositório para cad
    máquina), o hash inteiro do commit em `recursos.json`, o lugar do cartão em
    `blocoAdicionais` (`src/renderer/modulos/modulos-page.ts`) e, se a API do recurso ainda não dá o que ele
    precisa, o que falta no contrato, para todos. Não crie chave de liga-e-desliga em `settings`: quem liga é o
-   módulo, por máquina, e o cartão começa em "Falta instalar". Antes de publicar, prove com a pasta local:
+   módulo, por máquina, e o cartão começa em "Desligado". Antes de publicar, prove com a pasta local:
    `node scripts/package.mjs --variant client-staging --recurso <pasta>` (skill `ver-agora`) e, no app aberto,
    importe o módulo colando a pasta em Módulos › Meus módulos.
 2. **O que é grátis ou acompanha outro** pode ficar com o código no core: a regra, pura e com teste, e a linha do

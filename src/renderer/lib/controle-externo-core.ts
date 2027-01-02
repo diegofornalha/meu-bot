@@ -7,33 +7,42 @@ import type { Capabilities, ControleExternoEstado } from "../../shared/ipc";
 import { SLUG_CONTROLE_EXTERNO, GRUPOS_MCP, type InfoGrupoMcp } from "../../shared/controle-externo.js";
 import { paginaDoApp } from "../../shared/sem-paginas.js";
 import type { VistaDoCartao } from "./cartao-adicional.js";
+import { CONFERIR, ENTRE_NA_CONTA, estadoDoModulo, ofertaDoCartao, VER_NO_MARKETPLACE, type ModuloDoCartao } from "../modulos/cartao-do-modulo.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
 export const DESCRICAO_CONTROLE_EXTERNO = "O Claude Code ou o Cursor deste computador usando o app por você, e você escolhe o que ele vê e faz.";
 
+/** O módulo nesta máquina, pela lista da página (shared/modulos-listagem.ts › moduloNaJanela). */
+export type ModuloDoControleExterno = ModuloDoCartao;
+const EM_CONFIGURACOES = "Configurações › Controle externo (MCP)";
+
 /**
- * O cartão "Controle externo (MCP)" da página Módulos e a oferta da seção: liberado (ligar, desligar e escolher ficam
- * em Configurações) ou a oferta. Liberado, `podeConfigurar` põe "Escolher o que ele vê", que abre a seção.
+ * O cartão "Controle externo (MCP)" da página Módulos e a oferta da seção. Como o Acesso pela web, o adicional é também
+ * um módulo com repositório próprio (shared/modulos-do-app.ts): com o direito, falta instalar o módulo na máquina; o
+ * selo e o "Desligar" são do módulo, como em todo cartão (lib/cartao-adicional.ts › DESLIGAR_MODULO). Ligar o controle
+ * e escolher o que o cliente vê continuam em Configurações (`podeConfigurar` põe "Escolher o que ele vê", que abre a
+ * seção). O controle é do app inteiro: quem já o tinha ligado antes de o módulo existir continua com ele, e o cartão
+ * diz isso. No app que não pede o módulo (`pedeModulo` false), o cartão é o de antes: "Liberado".
  */
-export function cartaoControleExterno(e: ControleExternoEstado, podeConfigurar = false): VistaDoCartao {
+export function cartaoControleExterno(e: ControleExternoEstado, naMaquina: ModuloDoControleExterno, podeConfigurar = false): VistaDoCartao {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_CONTROLE_EXTERNO);
   if (e.liberado) {
     const origem = e.incluido ? "Incluído na sua conta de super admin." : e.peloPro ? "Incluído no seu plano Pro." : "Assinado na sua conta.";
-    const acoes = podeConfigurar ? [{ acao: "configurar" as const, rotulo: "Escolher o que ele vê", principal: false }] : [];
-    return { selo: { texto: "Liberado", classe: "pill-on" }, linha: `${origem} Ligue e escolha o que o cliente vê em Configurações › Controle externo (MCP).`, acoes, caminho };
+    const configurar = podeConfigurar ? [{ acao: "configurar" as const, rotulo: "Escolher o que ele vê", principal: false }] : [];
+    if (!e.pedeModulo) return { selo: { texto: "Liberado", classe: "pill-on" }, linha: `${origem} Ligue e escolha o que o cliente vê em ${EM_CONFIGURACOES}.`, acoes: configurar, caminho };
+    return {
+      ...estadoDoModulo(naMaquina, {
+        origem, doRecurso: configurar,
+        falta: e.ligado ? "O controle deste app já está ligado e continua valendo; instale nesta máquina para ligar e desligar por aqui." : `Instale nesta máquina; depois ligue e escolha o que o cliente vê em ${EM_CONFIGURACOES}.`,
+        // O selo é o do módulo, e a linha diz do controle (o interruptor de Configurações).
+        ligado: e.ligado ? `O controle está ligado: escolha o que o cliente vê em ${EM_CONFIGURACOES}.` : `O controle está desligado: ligue e escolha o que o cliente vê em ${EM_CONFIGURACOES}.`,
+        desligado: `Ligue o módulo para poder ligar o controle em ${EM_CONFIGURACOES}.`,
+      }), caminho,
+    };
   }
-  const p = e.aVenda === null ? null : reais(e.aVenda.centavos);
-  const selo = { texto: p === null ? "Adicional" : `${p}/mês`, classe: "" as const };
-  if (!e.logado) return { selo, linha: "Entre na sua conta meu-bot para assinar.", acoes: [{ acao: "marketplace", rotulo: "Ver no Marketplace", principal: true }], caminho };
-  return {
-    selo,
-    linha: p === null ? "Adicional à parte do plano (o Pro também o libera); veja no Marketplace." : `Adicional de ${p} por mês, à parte do plano (o Pro também o libera). O pagamento abre no navegador; assinou, é só ligar em Configurações.`,
-    acoes: [
-      p === null ? { acao: "marketplace", rotulo: "Ver no Marketplace", principal: true } : { acao: "assinar", rotulo: `Assinar · ${p}/mês`, principal: true },
-      { acao: "conferir", rotulo: "Já assinei: conferir", principal: false },
-    ],
-    caminho,
-  };
+  // Fora do catálogo, o cartão continua: manda ao Marketplace, sem preço.
+  if (e.aVenda === null) return { selo: { texto: "Adicional", classe: "" }, ...(e.logado ? { linha: "Adicional à parte do plano (o Pro também o libera); veja no Marketplace.", acoes: [VER_NO_MARKETPLACE, CONFERIR] } : ENTRE_NA_CONTA), caminho };
+  return { ...ofertaDoCartao(e, e.aVenda.centavos, (p) => `Adicional de ${p} por mês, à parte do plano (o Pro também o libera). O pagamento abre no navegador; assinou, é só ${e.pedeModulo ? "instalar aqui" : "ligar em Configurações"}.`), caminho };
 }
 
 /**

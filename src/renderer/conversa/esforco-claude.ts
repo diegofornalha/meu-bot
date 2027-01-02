@@ -5,7 +5,7 @@
  *
  * Ver e escolher é o adicional meu-bot-esforco, um adicional com repositório (src/shared/adicionais.ts): o botão só
  * aparece onde ele vale, com o direito e o módulo dele ligado nesta máquina. Onde não vale não há botão (sem cadeado;
- * a oferta e o "Falta instalar" moram no cartão da página Módulos) e os turnos vão em Baixo, que o main aplica. O botão
+ * a oferta e o "Desligado" moram no cartão da página Módulos) e os turnos vão em Baixo, que o main aplica. O botão
  * só aparece com o estado lido, para não piscar em quem não o tem. Quem o tem e ainda não escolheu vê o nível em que a
  * conta começa (Máximo no super admin, Baixo nas outras); "Padrão" é uma escolha como as outras, guardada como
  * ESFORCO_PADRAO.

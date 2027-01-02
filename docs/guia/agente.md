@@ -72,6 +72,13 @@
 - Na máquina (`contas-claude.js`, backend 1.18.47): `doPlano` marca a conta a mais e `pausada` a tira do rodízio
   (`PUT /v1/meu-bot/contas-claude/pausadas`), sem mexer no login nem no "Desligar" da pessoa. Vale no app, no WhatsApp e
   no Terminal, porque todos escolhem a conta por `escolher`.
+- **Vale na máquina em que o módulo dele está ligado** (jan 2027; repositório `meu-bot-modulos/meu-bot-contas-claude`):
+  sem o módulo, todas as contas a mais daquela máquina ficam pausadas, à venda ou não, e a da pessoa continua
+  respondendo (backend 1.18.59: `pausar` aceita qualquer conta a mais, e a lista diz `pausaPeloModulo`). **No root o
+  módulo não manda**: as contas dele são as do Claude Code Global e atendem todos os usuários da máquina.
+  O app olha primeiro o que anotou dela; só pausa ou recusa conta nova depois de a máquina dizer, na hora, que o módulo
+  não está ligado (`valeNaMaquina`, `src/main/agente/contas-claude-adicional.ts`). Sem resposta, nada muda. O
+  Compartilhado e o app de administração não pedem o módulo.
 
 ## Status line, primário e reserva (15 out 2026)
 
@@ -324,7 +331,7 @@ e não alcança a interface do app: o caminho é a própria conversa, nos dois s
   [recursos.md](recursos.md#o-segundo-assim-o-esforço-do-claude-e-a-pergunta-de-cada-turno)): além do direito, pede o
   módulo dele ligado na máquina da conversa, que o cartão de Módulos › Adicionais instala. Sem o módulo ligado, a
   máquina responde em Baixo, inclusive para o super admin (`direitoOndeVale`). O cartão é o de todo adicional da
-  tabela: "Falta instalar", Ligado, Desligado e, com o produto à venda no catálogo do canal, a oferta; fora de venda,
+  tabela: Ligado, Desligado (com Instalar ou Ligar) e, com o produto à venda no catálogo do canal, a oferta; fora de venda,
   quem não o tem não vê o cartão. O direito vem da licença da conta, que responde sem rede (o super admin e quem
   assinou não esperam a máquina nem o catálogo), ou da licença da máquina da janela: o main guarda por 5 min o que
   ela disse, para o turno não esperar a rede a cada mensagem, não segura o turno por mais de 3 s e, depois de uma

@@ -39,7 +39,7 @@ export interface AdicionalDoRecurso {
   area: string;
   /** A concordância de "Incluído"/"Incluída" e "Assinado"/"Assinada" na frase do cartão: "o" ou "a". */
   genero: "o" | "a";
-  /** Com o direito e sem o módulo nesta máquina ("Falta instalar"), depois da origem: o que instalar muda. Até 200 caracteres. */
+  /** Com o direito e sem o módulo nesta máquina ("Desligado"), depois da origem: o que instalar muda. Até 200 caracteres. */
   falta: string;
   /** Com o módulo ligado nesta máquina, depois da origem: onde a pessoa vê o adicional agindo. Até 200 caracteres. */
   ligado: string;

@@ -54,7 +54,7 @@ import { CHAVE_FORA_DA_LATERAL, lerForaDaLateral, mudarForaDaLateral, PAGINAS_TI
 import { idDaLinha, type ModuloNaLateral } from "./modulos/modulos-lateral-core.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
 import { inspectorLigado } from "../shared/inspector-modulo.js";
-import { MODULO_COBRINHA, MODULO_INSPECTOR, moduloDoAppNaMaquina } from "../shared/modulos-do-app.js";
+import { MODULO_COBRINHA, MODULO_CONTAS_CLAUDE, MODULO_INSPECTOR, moduloDoAppNaMaquina } from "../shared/modulos-do-app.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
 import { paginaModulos } from "./modulos/modulos-crm.js";
 import { mountContaGoogle } from "./conta-google/conta-google-page.js";
@@ -2070,8 +2070,12 @@ function applySettings(view: SettingsView): void {
   const cobrinhaMudou = settings !== null && moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_COBRINHA, windowHost) !== moduloDoAppNaMaquina(view.modulosDoApp, MODULO_COBRINHA, windowHost);
   // O módulo Inspector (importado, ligado, desligado ou removido nesta máquina): a linha em Páginas acompanha.
   const inspectorMudou = settings !== null && moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_INSPECTOR, windowHost) !== moduloDoAppNaMaquina(view.modulosDoApp, MODULO_INSPECTOR, windowHost);
+  // O módulo do Mais contas do Claude (instalado, ligado, desligado ou removido nesta máquina): a lista de contas é
+  // relida, porque é a leitura dela que pausa ou solta as contas a mais (main › ajustarAoPlano).
+  const contasMudou = settings !== null && moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_CONTAS_CLAUDE, windowHost) !== moduloDoAppNaMaquina(view.modulosDoApp, MODULO_CONTAS_CLAUDE, windowHost);
   settings = view;
   if (inspectorMudou) sincronizarInspector();
+  if (contasMudou) void refreshContasClaude();
   if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
   setHostNicknames(view.hostNames);
   paintTopbarHost();
