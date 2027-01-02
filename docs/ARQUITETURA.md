@@ -83,7 +83,7 @@ Regras do renderer:
 ## Como criar um MVP (produto novo derivado do meu-bot)
 > **Desde 17/11 (issue #312):** add-on novo chega como **módulos em repositório próprio** (página Módulos; add-on com
 > `modulos: true` em `ADDONS`), não como app nem como código neste repositório. O Finanças foi o primeiro a sair
-> (21/11). O molde de hoje é o `diegofornalha/meu-bot-modulos-modelo` (`modulos.json`, `instalar.sh`, `desinstalar.sh`,
+> (21/11). O molde de hoje é o `meu-bot-modulos/meu-bot-modulos-modelo` (`modulos.json`, `instalar.sh`, `desinstalar.sh`,
 > `testar.sh`, o serviço na máquina e a página que o app abre num `<webview>`).
 
 **A ordem inteira, com as perguntas a fazer antes, está na skill `novo-modulo`** (`.claude/skills/novo-modulo/SKILL.md`):
@@ -111,7 +111,7 @@ Abaixo, o resumo do terceiro caminho. Nome do exemplo: `meu-bot-fit`.
    (conta-api): as páginas de download em `APPS_DO_SITE` (`release-github.ts`) e `TEXTOS_DOS_APPS` (`apps-pagina.ts`);
    se for à venda, o texto em `FICHAS` (`marketplace-core.ts`) e o preço em `ABACATEPAY_ADDONS` (`wrangler.toml`, por
    ambiente).
-3. **Repositório do módulo**, criado do modelo `diegofornalha/meu-bot-modulos-modelo`: o `produto` do `modulos.json` é
+3. **Repositório do módulo**, criado do modelo `meu-bot-modulos/meu-bot-modulos-modelo`: o `produto` do `modulos.json` é
    o nome do add-on; o serviço confere a licença perguntando ao backend da máquina (`GET /v1/meu-bot/license`) ou não
    confere (`EXIGE_LICENCA`); os dados ficam em `~/.local/share/<produto>/` e o `desinstalar.sh` nunca os apaga.
 4. **Conferir**: `npm test` aqui (o `produtos-alinhados.test.mjs` diz o que faltou no catálogo) e os testes do

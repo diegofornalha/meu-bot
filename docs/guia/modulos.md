@@ -232,7 +232,7 @@ O padrão é o caminho mais leve que resolve (decisão do dono, 29 dez 2026):
 
 | Pedido | Caminho | O que muda neste repositório |
 |---|---|---|
-| "Cria um módulo" | **Módulo simples**: o repositório de um módulo só, criado do molde [meu-bot-modulos-modelo](https://github.com/diegofornalha/meu-bot-modulos-modelo) e importado pelo link ou pela pasta | Nada, se ele é um serviço com página. Se põe algo no turno do agente, o produto dele entra numa lista da máquina (abaixo) |
+| "Cria um módulo" | **Módulo simples**: o repositório de um módulo só, criado do molde [meu-bot-modulos-modelo](https://github.com/meu-bot-modulos/meu-bot-modulos-modelo) e importado pelo link ou pela pasta | Nada, se ele é um serviço com página. Se põe algo no turno do agente, o produto dele entra numa lista da máquina (abaixo) |
 | Precisa mexer na janela do app | **Módulo do app que se instala**: um cartão na página Módulos, que começa em "Instalar": o que se instala é um módulo de repositório pequeno, e ele aparece em "Meus módulos" (seção "Instalar antes do recurso"). O que se assina à parte é um **adicional com repositório**: o repositório dele traz o módulo e também o código da janela, que entra como recurso ([recursos.md](recursos.md#recurso-que-é-um-adicional-29-dez-2026)); o que é grátis ou acompanha outro, como a cobrinha e o Inspector, fica com o código aqui | Uma PR aqui e o repositório do módulo: a linha em `ADICIONAIS_DO_APP` e o commit em `recursos.json`, ou a linha em `MODULOS_DO_APP` |
 | "É um produto", "app dedicado" | **Produto com app próprio**: repositório de módulos, add-on e app derivado ([derivados.md](derivados.md)) | Uma PR aqui, o repositório do app e o site |
 

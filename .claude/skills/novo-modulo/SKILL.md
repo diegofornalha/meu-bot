@@ -76,7 +76,7 @@ Módulo publicado que você não tem clonado: `gh repo list meu-bot-modulos` e o
 
 ```bash
 mkdir ~/Desktop/meu-bot-<nome> && cd ~/Desktop/meu-bot-<nome>
-gh api repos/diegofornalha/meu-bot-modulos-modelo/tarball | tar -xz --strip-components 1
+gh api repos/meu-bot-modulos/meu-bot-modulos-modelo/tarball | tar -xz --strip-components 1
 git init -b main
 ```
 
@@ -217,8 +217,13 @@ O core não acusa colisão entre derivados: rode o comando do A1 e escolha um N 
 ### C2: repositório de módulos
 
 ```bash
-gh repo create diegofornalha/meu-bot-<nome> --template diegofornalha/meu-bot-modulos-modelo --private --clone   # ou --public
+gh repo create diegofornalha/meu-bot-<nome> --template meu-bot-modulos/meu-bot-modulos-modelo --private --clone   # ou --public
 ```
+
+O destino é `diegofornalha/` de propósito: é onde o app procura o repositório de um produto (`repoPadrao`,
+`src/main/modulos/modulos-fonte-core.ts`). Só o produto escrito em `MIGRADOS`, no mesmo arquivo, é procurado em
+`meu-bot-modulos`; para nascer lá, ponha o nome nessa lista na PR do C3. O adicional que mora no app (cartão em
+"Adicionais") é outro caso: nasce sempre em `meu-bot-modulos`.
 
 Siga o README do modelo, na ordem dele: `produto` do `modulos.json` = o nome do add-on; renomeie a pasta `exemplo/`;
 portas do C1 em `modulos.json` e `config.sh`; `EXIGE_LICENCA` em `servico/servidor.mjs` conforme a resposta 4. O
