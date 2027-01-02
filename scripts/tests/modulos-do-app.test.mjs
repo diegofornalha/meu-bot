@@ -1,5 +1,6 @@
 // Os módulos do app que se instalam (decisão do dono em 29 dez 2026: "ao invés de ligar deveria ser instalar", "eles
-// devem aparecer em Meus módulos para atualizar ou remover"): o jogo da cobrinha, o Inspector e o Acesso pela web.
+// devem aparecer em Meus módulos para atualizar ou remover"): o jogo da cobrinha, o Inspector, o Acesso pela web e,
+// desde jan 2027, o Controle externo (MCP).
 // O código de cada um continua no app; o que a pessoa instala é um módulo de repositório, e o app anota em que máquina
 // ele está ligado. Aqui: a tabela e o mapa por máquina (puros), quem anota no processo principal (com o resto do app
 // de mentira) e onde a página Módulos e a janela leem.
@@ -15,22 +16,23 @@ const ler = (rel) => fs.readFileSync(new URL(`../../${rel}`, import.meta.url), "
 /** A listagem de uma máquina, como o main a recebe: só o que a regra lê. */
 const lista = (modulos, erroMaquina = null) => ({ erroMaquina, modulos: Object.entries(modulos).map(([id, ligado]) => ({ id, estado: { ligado } })) });
 
-test("a tabela: três módulos, cada um com o id do modulos.json e o repositório em meu-bot-modulos", () => {
+test("a tabela: quatro módulos, cada um com o id do modulos.json e o repositório em meu-bot-modulos", () => {
   assert.deepEqual(T.MODULOS_DO_APP, [
     { modulo: "cobrinha", repo: "https://github.com/meu-bot-modulos/meu-bot-cobrinha" },
     { modulo: "inspector", repo: "https://github.com/meu-bot-modulos/meu-bot-inspector" },
     { modulo: "acesso-web", repo: "https://github.com/meu-bot-modulos/meu-bot-acesso-web" },
+    { modulo: "controle-externo", repo: "https://github.com/meu-bot-modulos/meu-bot-controle-externo" },
   ]);
-  assert.deepEqual([T.MODULO_COBRINHA, T.MODULO_INSPECTOR, T.MODULO_ACESSO_WEB], ["cobrinha", "inspector", "acesso-web"]);
-  assert.deepEqual([T.REPO_COBRINHA, T.REPO_INSPECTOR, T.REPO_ACESSO_WEB], T.MODULOS_DO_APP.map((m) => m.repo));
+  assert.deepEqual([T.MODULO_COBRINHA, T.MODULO_INSPECTOR, T.MODULO_ACESSO_WEB, T.MODULO_CONTROLE_EXTERNO], ["cobrinha", "inspector", "acesso-web", "controle-externo"]);
+  assert.deepEqual([T.REPO_COBRINHA, T.REPO_INSPECTOR, T.REPO_ACESSO_WEB, T.REPO_CONTROLE_EXTERNO], T.MODULOS_DO_APP.map((m) => m.repo));
   // O id é o que os canais dos módulos aceitam (ipc/client.ts › modId) e o repositório é um link que a prévia de Meus módulos baixa.
   for (const m of T.MODULOS_DO_APP) { assert.match(m.modulo, /^[a-z][a-z0-9-]{1,40}$/); assert.match(m.repo, /^https:\/\/github\.com\/meu-bot-modulos\/meu-bot-[a-z-]+$/); assert.equal(T.ehModuloDoApp(m.modulo), true); }
   for (const outro of ["tema", "sugestoes", "claude", "", null, 7, "Cobrinha"]) assert.equal(T.ehModuloDoApp(outro), false, String(outro));
 });
 
 test("o que a máquina respondeu: ligado, desligado ou ausente de cada módulo; sem resposta, fica o que se sabia", () => {
-  assert.deepEqual(T.modulosDoAppNasListas([lista({ cobrinha: true, claude: true }), lista({ inspector: false })]), { cobrinha: true, inspector: false, "acesso-web": false });
-  assert.deepEqual(T.modulosDoAppNasListas([]), { cobrinha: false, inspector: false, "acesso-web": false }, "máquina sem módulo nenhum");
+  assert.deepEqual(T.modulosDoAppNasListas([lista({ cobrinha: true, claude: true }), lista({ inspector: false })]), { cobrinha: true, inspector: false, "acesso-web": false, "controle-externo": false });
+  assert.deepEqual(T.modulosDoAppNasListas([]), { cobrinha: false, inspector: false, "acesso-web": false, "controle-externo": false }, "máquina sem módulo nenhum");
   assert.deepEqual(T.modulosDoAppNasListas([lista({ "acesso-web": true }), lista({ "acesso-web": false })])["acesso-web"], true, "ligado em qualquer das listas");
   assert.equal(T.modulosDoAppNasListas([lista({ cobrinha: true }), lista({}, "a máquina não respondeu")]), null, "uma lista sem resposta não desliga nada");
 });
@@ -61,9 +63,9 @@ test("o que fica guardado: só os módulos da tabela, com máquinas válidas e s
   for (const lixo of [null, undefined, "x", 1, [], ["cobrinha"], { cobrinha: "local" }, { cobrinha: { local: true } }]) assert.deepEqual(T.normalizarMaquinasDosModulos(lixo, valido), {}, JSON.stringify(lixo));
 });
 
-/** O processo principal de verdade (main/modulos/modulos-do-app.js) com as configurações, as janelas e os dois recursos de mentira. */
+/** O processo principal de verdade (main/modulos/modulos-do-app.js) com as configurações, as janelas e os três recursos de mentira. */
 function montar(t, inicio = {}) {
-  const e = { mapa: inicio, avisos: [], parou: 0, semModulo: 0, logs: [] };
+  const e = { mapa: inicio, avisos: [], parou: 0, semModulo: 0, semControle: 0, logs: [] };
   const falsos = {
     "../acesso-web/acesso-web": { acessoWebSemModulo: async () => { e.semModulo++; } },
     "../app/settings": {
@@ -71,6 +73,7 @@ function montar(t, inicio = {}) {
       setModuloDoAppHost: (modulo, host, ligado) => { const depois = T.comMaquina(e.mapa, modulo, host, ligado); if (depois === e.mapa) return false; e.mapa = depois; return true; },
     },
     "../app/windows": { broadcast: (canal, dados) => { e.avisos.push([canal, dados.modulosDoApp]); } },
+    "../controle-remoto/controle-remoto": { desligarSemModulo: () => { e.semControle++; } },
     "../inspector/inspector": { pararInspector: () => { e.parou++; } },
     "../maquina/backend": { log: (l) => { e.logs.push(l); } },
   };
@@ -149,6 +152,24 @@ test("a leitura de quando a janela abre avisa módulo por módulo: quem nunca te
   assert.deepEqual(e.mapa, { cobrinha: ["local"] }); assert.equal(e.semModulo, 1);
 });
 
+test("o Controle externo desliga quando o módulo dele sai da última máquina, e só então; quem o ligou antes de o módulo existir não perde nada", (t) => {
+  const { e, m } = montar(t);
+  // A primeira listagem de quem nunca instalou: nada muda, e o controle que já estava ligado continua.
+  m.anotarModulosDoApp("local", [lista({ cobrinha: true })]);
+  assert.equal(e.semControle, 0);
+  m.moduloDoAppMudou("local", "controle-externo", true); m.moduloDoAppMudou("vps", "controle-externo", true);
+  assert.deepEqual(e.mapa["controle-externo"], ["local", "vps"]);
+  // Desligado nesta máquina e ligado na outra: o controle é do app inteiro, e segue.
+  m.moduloDoAppMudou("local", "controle-externo", false);
+  assert.equal(e.semControle, 0);
+  // Saiu da última: o controle desliga (controle-remoto.ts › desligarSemModulo), uma vez só.
+  m.anotarModulosDoApp("vps", [lista({ "controle-externo": false })]);
+  assert.equal(e.semControle, 1); assert.equal(e.mapa["controle-externo"], undefined);
+  m.anotarModulosDoApp("vps", [lista({})]);
+  assert.equal(e.semControle, 1, "a listagem seguinte, sem mudança, não desliga de novo");
+  assert.equal(e.semModulo + e.parou, 0, "e não mexe no Acesso pela web nem no Inspector");
+});
+
 test("a leitura de verdade com o main de mentira: a máquina muda não desliga nada, e a que diz desligado na última para os dois", async (t) => {
   const { criarLeituraDosModulos, criarImportacoes } = require("../../dist/main/licenca/adicional-core.js");
   const { e, m } = montar(t, { "acesso-web": ["vps"], inspector: ["vps"], cobrinha: ["vps", "local"] });
@@ -163,7 +184,7 @@ test("a leitura de verdade com o main de mentira: a máquina muda não desliga n
   assert.equal(e.semModulo + e.parou + e.avisos.length, 0);
   // Ela respondeu, e os módulos saíram de lá por outro computador: a cobrinha segue na outra máquina; o Inspector e o
   // Acesso pela web estavam só nesta, e param.
-  resposta = { cobrinha: false, inspector: false, "acesso-web": false };
+  resposta = { cobrinha: false, inspector: false, "acesso-web": false, "controle-externo": false };
   naJanela("vps"); await assentar();
   assert.deepEqual(e.mapa, { cobrinha: ["local"] });
   assert.equal(e.parou, 1, "a interface do Inspector não fica de pé sem o módulo");

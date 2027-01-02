@@ -14,7 +14,7 @@ const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const ler = (rel) => readFileSync(path.join(raiz, rel), "utf8");
 const { ADDONS } = req("../../dist/main/app/variant-core.js");
 const { ADICIONAIS_DO_APP } = req("../../dist/shared/adicionais.js");
-const { MODULO_ACESSO_WEB, MODULOS_DO_APP } = req("../../dist/shared/modulos-do-app.js");
+const { MODULO_ACESSO_WEB, MODULO_CONTROLE_EXTERNO, MODULOS_DO_APP } = req("../../dist/shared/modulos-do-app.js");
 const { REPO_TEMA } = req("../../dist/shared/tema.js");
 const { REPO_SUGESTOES } = req("../../dist/shared/perguntas.js");
 
@@ -30,16 +30,17 @@ const CARTOES = {
   ex: ["meu-bot-esforco", doApp("meu-bot-esforco")],
   mx: ["meu-bot-contas-claude", null],
   sx: ["meu-bot-statusline", doApp("meu-bot-statusline")],
-  cx: ["meu-bot-controle-externo", null],
+  cx: ["meu-bot-controle-externo", MODULOS_DO_APP.find((m) => m.modulo === MODULO_CONTROLE_EXTERNO)?.repo],
   tx: ["meu-bot-tema", REPO_TEMA],
   gx: ["meu-bot-sugestoes", REPO_SUGESTOES],
   wx: ["meu-bot-acesso-web", MODULOS_DO_APP.find((m) => m.modulo === MODULO_ACESSO_WEB)?.repo],
 };
 /**
  * Os que ainda não têm módulo (o plano de 31 dez 2026, etapa 3): o cartão deles não tem o que desligar. A lista só
- * encolhe: ao ganhar o repositório, o cartão sai daqui e entra na regra única (cartao-regra-unica.test.mjs).
+ * encolhe: ao ganhar o repositório, o cartão sai daqui e entra na regra única (cartao-regra-unica.test.mjs). O
+ * Controle externo saiu em jan 2027.
  */
-const SEM_MODULO_AINDA = ["meu-bot-controle-externo", "meu-bot-contas-claude"];
+const SEM_MODULO_AINDA = ["meu-bot-contas-claude"];
 
 test("todo cartão de Adicionais está nesta tabela, com o add-on dele", () => {
   const pagina = ler("src/renderer/modulos/modulos-page.ts");

@@ -23,6 +23,13 @@ export const REPO_INSPECTOR = "https://github.com/meu-bot-modulos/meu-bot-inspec
 /** O adicional Acesso pela web (shared/acesso-web.ts): o cartão dele, no bloco Adicionais, instala este módulo. */
 export const MODULO_ACESSO_WEB = "acesso-web";
 export const REPO_ACESSO_WEB = "https://github.com/meu-bot-modulos/meu-bot-acesso-web";
+/**
+ * O adicional Controle externo (MCP) (shared/controle-externo.ts): o cartão dele, no bloco Adicionais, instala este
+ * módulo. O servidor é do app inteiro: com o módulo ligado em alguma máquina deste app dá para ligar o controle, e
+ * quando ele sai da última o controle desliga.
+ */
+export const MODULO_CONTROLE_EXTERNO = "controle-externo";
+export const REPO_CONTROLE_EXTERNO = "https://github.com/meu-bot-modulos/meu-bot-controle-externo";
 
 export interface ModuloDoApp {
   /** O `id` do módulo no `modulos.json` do repositório dele (a pasta em ~/.local/share/meu-bot/modulos/). */
@@ -34,6 +41,7 @@ export const MODULOS_DO_APP: readonly ModuloDoApp[] = [
   { modulo: MODULO_COBRINHA, repo: REPO_COBRINHA },
   { modulo: MODULO_INSPECTOR, repo: REPO_INSPECTOR },
   { modulo: MODULO_ACESSO_WEB, repo: REPO_ACESSO_WEB },
+  { modulo: MODULO_CONTROLE_EXTERNO, repo: REPO_CONTROLE_EXTERNO },
 ];
 export const ehModuloDoApp = (id: unknown): id is string => typeof id === "string" && MODULOS_DO_APP.some((m) => m.modulo === id);
 

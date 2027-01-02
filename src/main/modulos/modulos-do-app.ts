@@ -1,18 +1,20 @@
 /**
- * Os módulos do app que se instalam (src/shared/modulos-do-app.ts: a cobrinha, o Inspector e o Acesso pela web), no
+ * Os módulos do app que se instalam (src/shared/modulos-do-app.ts: a cobrinha, o Inspector, o Acesso pela web e o
+ * Controle externo), no
  * processo principal: anota em que máquina cada um está ligado, a cada leitura dos módulos de uma máquina (a listagem
  * da página Módulos e a leitura de quando a janela abre, licenca/adicional.ts › lerModulosNaAbertura) e a cada ligar,
  * desligar ou remover, e avisa as janelas (a visão das configurações leva o mapa). É o que faz o recurso valer na
  * janela da máquina sem esperar ela responder, como o `temaHosts` do Tema pelo chat.
  *
- * O que não tem janela segue "alguma máquina": o Inspector (a interface dele sobe neste computador) e o Acesso pela web
- * (o servidor é do app). Quando o módulo sai da última máquina, o que estava de pé para.
+ * O que não tem janela segue "alguma máquina": o Inspector (a interface dele sobe neste computador), o Acesso pela web
+ * e o Controle externo (o servidor de cada um é do app). Quando o módulo sai da última máquina, o que estava de pé para.
  */
 import type { ModulosLista } from "../../shared/ipc";
-import { MODULO_ACESSO_WEB, MODULO_INSPECTOR, ehModuloDoApp, moduloDoAppEmAlguma, modulosDoAppNasListas } from "../../shared/modulos-do-app";
+import { MODULO_ACESSO_WEB, MODULO_CONTROLE_EXTERNO, MODULO_INSPECTOR, ehModuloDoApp, moduloDoAppEmAlguma, modulosDoAppNasListas } from "../../shared/modulos-do-app";
 import { acessoWebSemModulo } from "../acesso-web/acesso-web";
 import { getModulosDoAppHosts, setModuloDoAppHost, settingsView } from "../app/settings";
 import { broadcast } from "../app/windows";
+import { desligarSemModulo } from "../controle-remoto/controle-remoto";
 import { pararInspector } from "../inspector/inspector";
 import { log } from "../maquina/backend";
 
@@ -29,6 +31,8 @@ function anotar(host: string, estados: Readonly<Record<string, boolean>>): void 
   if (mudaram.includes(MODULO_INSPECTOR) && !moduloDoAppEmAlguma(mapa, MODULO_INSPECTOR)) pararInspector();
   // E o acesso pela web desliga: a pessoa tirou (ou desligou) o módulo que o instalava.
   if (mudaram.includes(MODULO_ACESSO_WEB) && !moduloDoAppEmAlguma(mapa, MODULO_ACESSO_WEB)) void acessoWebSemModulo().catch((e: unknown) => { log(`[modulos-do-app] não desliguei o acesso pela web: ${e instanceof Error ? e.message : String(e)}`); });
+  // O controle externo também: "Desligar" no cartão dele é o módulo, e sem módulo em máquina nenhuma o controle desliga.
+  if (mudaram.includes(MODULO_CONTROLE_EXTERNO) && !moduloDoAppEmAlguma(mapa, MODULO_CONTROLE_EXTERNO)) desligarSemModulo();
   broadcast("settings:changed", settingsView());
 }
 

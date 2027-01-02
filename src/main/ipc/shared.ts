@@ -45,7 +45,8 @@ import { definirSenhaBackup, limparSenhaBackup, temSenhaBackup } from "../google
 import { getControleRemoto, getDadosNoDrive, setControleRemoto, setDadosNoDrive } from "../app/settings";
 import { desligarPelaPessoa, estadoControleRemoto, portaControleRemoto, reiniciarControleRemoto, startControleRemoto } from "../controle-remoto/controle-remoto";
 import { type ClienteMcp, ERRO_SEM_ADICIONAL, PORTA_MAX, PORTA_MIN, gerarToken, isClienteMcp, isPortaMcp } from "../controle-remoto/controle-remoto-core";
-import { assinarControleExterno, conferirControleExterno, controleExternoLiberado, estadoDoControleExterno } from "../controle-remoto/controle-externo-adicional";
+import { assinarControleExterno, conferirControleExterno, controleExternoLiberado, estadoDoControleExterno, faltaOModulo } from "../controle-remoto/controle-externo-adicional";
+import { ERRO_SEM_MODULO_DO_CONTROLE } from "../controle-remoto/controle-externo-adicional-core";
 import { normalizarGruposMcp } from "../../shared/controle-externo";
 import { instalarCliente, removerCliente } from "../controle-remoto/clientes-mcp";
 import { produto } from "../app/variant";
@@ -628,10 +629,12 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
   handleShared("controle-remoto:status", exigeCap("controleRemoto", () => estadoControleRemoto()));
   // Ligar é do adicional Controle externo (MCP): Pro, o adicional ou super admin (a seção já mostra a oferta; aqui é a
   // defesa). Desligar vale sempre. O Inspector e os derivados não passam por aqui (cada um tem a sua chave interna).
+  // E pede o módulo dele ligado em alguma máquina deste app (o cartão da página Módulos o instala), onde o app o pede.
   handleShared("controle-remoto:ligar", exigeCap("controleRemoto", async (_event, payload: unknown) => {
     const ligado = (payload as { ligado?: unknown } | null)?.ligado === true;
     if (ligado) {
       if (!controleExternoLiberado()) throw new Error(`${ERRO_SEM_ADICIONAL.charAt(0).toUpperCase()}${ERRO_SEM_ADICIONAL.slice(1)}.`);
+      if (faltaOModulo()) throw new Error(ERRO_SEM_MODULO_DO_CONTROLE);
       setControleRemoto({ ligado: true, ...(getControleRemoto().token === "" ? { token: gerarToken() } : {}) }); await startControleRemoto();
     } else desligarPelaPessoa();
     return mcpAvisar();

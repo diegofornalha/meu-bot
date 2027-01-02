@@ -149,10 +149,18 @@ export type PerguntasEstado = AnexosEstado & { pelaMaquina: boolean };
 
 /**
  * O Controle externo (MCP) como adicional (add-on meu-bot-controle-externo), no mesmo formato: liberado, o cliente MCP
- * da pessoa entra com a chave dela (ligar e desligar continuam em Configurações: `ligado` acompanha `liberado`).
+ * da pessoa entra com a chave dela. Ligar e desligar o controle continuam em Configurações: `ligado` é esse
+ * interruptor (o cartão diz se o controle já vale), e o módulo que o cartão instala é o que deixa ligá-lo.
  * `peloPro` = liberado pelo plano Pro da conta (o teste grátis conta); `incluido` = conta de super admin.
  */
-export type ControleExternoEstado = AnexosEstado & { peloPro: boolean };
+export type ControleExternoEstado = AnexosEstado & {
+  peloPro: boolean;
+  /**
+   * Este app pede o módulo do Controle externo (shared/modulos-do-app.ts) para ligar o controle? false no app de
+   * administração e no que não tem a página Módulos: lá não há como instalar, e o cartão fica como antes ("Liberado").
+   */
+  pedeModulo: boolean;
+};
 
 /**
  * O "Acesso pela web" (add-on meu-bot-acesso-web): aqui `ligado` é a chave da pessoa, que vem desligada. `conectado` = este

@@ -205,6 +205,7 @@ function montarAnotador(t, inicio) {
       setModuloDoAppHost: (modulo, host, ligado) => { const depois = comMaquina(e.mapa, modulo, host, ligado); if (depois === e.mapa) return false; e.mapa = depois; return true; },
     },
     "../app/windows": { broadcast: () => { e.avisos++; } },
+    "../controle-remoto/controle-remoto": { desligarSemModulo: () => { e.semControle = (e.semControle ?? 0) + 1; } },
     "../inspector/inspector": { pararInspector: () => { e.parou++; } },
     "../maquina/backend": { log: () => undefined },
   };
@@ -232,7 +233,7 @@ test("a regra de quem anota: conta o que a página mostra e o que a máquina dis
   const semCopia = [lista({ claude: true }), lista({}, [{ id: "fila", ligado: true }, { id: "tema", ligado: true }, { id: "acesso-web", ligado: true }, { id: "inspector", ligado: false }])];
   assert.equal(doAdicional.moduloLigadoNasListas(semCopia, "fila"), true);
   assert.equal(doTema.moduloLigadoNasListas(semCopia), true);
-  assert.deepEqual(modulosDoAppNasListas(semCopia), { cobrinha: false, inspector: false, "acesso-web": true });
+  assert.deepEqual(modulosDoAppNasListas(semCopia), { cobrinha: false, inspector: false, "acesso-web": true, "controle-externo": false });
 });
 
 test("os importados que a listagem não mostra: os que estão na máquina e não entraram, com o que ela disse de cada um", () => {
@@ -260,7 +261,7 @@ test("a listagem num computador sem o git: o importado por outro computador não
   // Quem anota: nada do que está ligado na máquina vira desligado.
   assert.equal(doAdicional.moduloLigadoNasListas(listas, "fila"), true, "a Fila continua valendo na máquina");
   assert.equal(doTema.moduloLigadoNasListas(listas), true, "o Tema também");
-  assert.deepEqual(modulosDoAppNasListas(listas), { cobrinha: false, inspector: false, "acesso-web": true }, "o Acesso pela web não é dado por removido; a cobrinha está desligada na máquina, e o Inspector nem está nela");
+  assert.deepEqual(modulosDoAppNasListas(listas), { cobrinha: false, inspector: false, "acesso-web": true, "controle-externo": false }, "o Acesso pela web não é dado por removido; a cobrinha está desligada na máquina, e o Inspector nem está nela");
 });
 
 test("o main de verdade com essa listagem: o Inspector não para e o Acesso pela web não é desligado", async (t) => {

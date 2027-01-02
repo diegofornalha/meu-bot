@@ -31,7 +31,7 @@ import { DESCRICAO_MAIS_CONTAS, cartaoMaisContas } from "../lib/contas-claude-ad
 import { MODULO_TEMA, REPO_TEMA } from "../../shared/tema.js";
 import { DESCRICAO_TEMA, cartaoTema, type ModuloDoTema } from "./modulos-tema-core.js";
 import { MODULO_SUGESTOES, REPO_SUGESTOES } from "../../shared/perguntas.js";
-import { MODULO_ACESSO_WEB, MODULO_COBRINHA, REPO_ACESSO_WEB, REPO_COBRINHA } from "../../shared/modulos-do-app.js";
+import { MODULO_ACESSO_WEB, MODULO_COBRINHA, MODULO_CONTROLE_EXTERNO, REPO_ACESSO_WEB, REPO_COBRINHA, REPO_CONTROLE_EXTERNO } from "../../shared/modulos-do-app.js";
 import { ehSemFicha, fraseSemImportados, moduloLigadoNaListagem, moduloNaJanela } from "../../shared/modulos-listagem.js";
 import { DESCRICAO_SUGESTOES, cartaoSugestoes } from "./modulos-sugestoes-core.js";
 import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/controle-externo-core.js";
@@ -784,8 +784,11 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const a = info.adicional; const regra = regraDoAdicional(a?.addon); const e = regra === null ? null : deps.adicionaisDeRecurso?.estado(regra.addon) ?? null;
     return a !== null && regra !== null && e !== null && vistaDoAdicional(e, moduloNaMaquina(regra.modulo), a, regra) !== null;
   }
-  // O do Controle externo lê o `peloPro` do estado dele; liberado, leva a Configurações.
-  const cx: Adicional | null = deps.controleExterno === null ? null : novoAdicional("Controle externo (MCP)", "plug", "modulo-cartao-controle-externo", DESCRICAO_CONTROLE_EXTERNO, (e) => cartaoControleExterno({ peloPro: false, ...e }, true), deps.controleExterno, deps.controleExterno.configurar, "Claude Code e Cursor");
+  // O do Controle externo lê o `peloPro` e o `pedeModulo` do estado dele. Como o do Acesso pela web, ele instala um
+  // módulo (shared/modulos-do-app.ts): instalar, ligar, desligar e abrir seguem o caminho comum do `ad.modulo`, e
+  // "Escolher o que ele vê" leva a Configurações, onde se liga o controle.
+  const cx: Adicional | null = deps.controleExterno === null ? null : novoAdicional("Controle externo (MCP)", "plug", "modulo-cartao-controle-externo", DESCRICAO_CONTROLE_EXTERNO, (e) => cartaoControleExterno({ peloPro: false, pedeModulo: true, ...e }, moduloNaMaquina(MODULO_CONTROLE_EXTERNO), true), deps.controleExterno, deps.controleExterno.configurar, "Claude Code e Cursor");
+  if (cx !== null) cx.modulo = { id: MODULO_CONTROLE_EXTERNO, repo: REPO_CONTROLE_EXTERNO };
   const mx: Adicional | null = deps.maisContas === null ? null : novoAdicional("Mais contas do Claude", "users-round", "modulo-cartao-mais-contas", DESCRICAO_MAIS_CONTAS, (e) => cartaoMaisContas({ peloPro: false, ...e }), deps.maisContas, deps.maisContas.configurar, "Agente");
   // A vista só é pedida com o cartão à mostra (acessoWebAparece), quando ela não é null.
   /**
@@ -824,7 +827,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (ms === null) { ad.espera = { fase: "esgotada" }; render(); return; }
     ad.timer = setTimeout(() => { ad.timer = null; void adConferir(ad, true).then((ok) => { if (!ok) adAgendar(ad); }); }, ms);
   }
-  /** O módulo de repositório de um cartão de adicional; null = o adicional ainda não tem módulo (Controle externo, Mais contas). */
+  /** O módulo de repositório de um cartão de adicional; null = o adicional ainda não tem módulo (Mais contas). */
   const moduloDoCartao = (ad: Adicional): string | null => (ad === tx ? MODULO_TEMA : ad === gx ? MODULO_SUGESTOES : ad === wx ? MODULO_ACESSO_WEB : ad.modulo?.id ?? null);
   async function adAcao(ad: Adicional, acao: string, caminho: string, b: HTMLButtonElement): Promise<void> {
     if (acao === "marketplace") { abrirMarketplaceEm(b, caminho); return; }
